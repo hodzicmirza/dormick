@@ -163,10 +163,10 @@ popravljene.
 
 Interfejs nema automatske testove; provjeren je ručno sa lokalnim serverom i
 nekoliko botova u istom kanalu (jedan "priča" tonom, ostali šalju poruke):
-ulazak u kanal jednim klikom, zeleni prsten oko avatara dok neko priča, ping
-pored svakog imena, mute i deafen (ikonice postanu crvene i precrtane, a
-ostali vide iste ikonice), prozor za lozinku, postavke, statistika, obje teme
-i slova č ć š đ ž.
+ulazak u kanal duplim klikom u stablu, info panel za server, kanal i
+korisnika, zelena lampica dok neko priča, ping pored svakog imena, mute i
+deafen (dugme ostane utisnuto, ikonice postanu crvene, a ostali vide iste
+ikonice), prozor za lozinku, postavke, meniji, obje teme i slova č ć š đ ž.
 
 Da se ne bi pomjerao miš na radnoj površini, klijent se može pokrenuti u
 posebnom X serveru (Xephyr) i voditi preko `xdotool`-a:
@@ -174,7 +174,7 @@ posebnom X serveru (Xephyr) i voditi preko `xdotool`-a:
 ```bash
 Xephyr :7 -screen 1100x700 &
 DISPLAY=:7 ./build/dormick &
-DISPLAY=:7 xdotool mousemove 787 414 click 1     # dugme "Connect"
+DISPLAY=:7 xdotool mousemove 589 420 click 1     # dugme "Connect"
 DISPLAY=:7 import -window root slika.png         # screenshot (ImageMagick)
 ```
 

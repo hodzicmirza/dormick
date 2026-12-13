@@ -19,21 +19,22 @@ into the **protocol that carries the voice**.
   person speaking.
 - Text chat in each channel.
 - **Everyone's ping** next to their name, colored green, yellow or red.
-- A green ring around the avatar of whoever is speaking, and icons for a
-  muted microphone or a deafened user.
+- A green light next to whoever is speaking, and icons for a muted
+  microphone or a deafened user.
 - Voice activity detection: silence is not sent.
 - Jitter buffer and packet loss concealment (Opus PLC).
-- A clean interface: a colored top bar in the style of early Facebook, and a
-  Discord-like layout with icons (mute, deafen, settings, leave channel).
-  Light and dark theme. Shortcuts: F9 mute, F10 deafen.
+- A classic desktop interface in light red: menu bar, toolbar with icons
+  (connect, mute, deafen, leave channel, settings), a tree of channels and
+  users, an info panel for whatever is selected, a log with the chat, and a
+  status bar. There is also a dark theme. Shortcuts: F9 mute, F10 deafen.
 - One server address serves both the web page (`/`) and the WebSocket for the
   app (`/ws`), so it runs behind a Cloudflare Tunnel without opening ports.
 
-| Light theme | Dark theme |
+| Light red theme | Dark theme |
 |---|---|
 | ![Light](docs/slike/light.png) | ![Dark](docs/slike/dark.png) |
 
-| Connect screen | Channel password |
+| Connect window | Channel password |
 |---|---|
 | ![Connect](docs/slike/connect.png) | ![Password](docs/slike/password.png) |
 
@@ -172,11 +173,13 @@ engleskom, a dokumentacija u folderu `docs/` je na bosanskom.
   osobi koja priča.
 - Tekstualni chat u kanalu.
 - **Ping svakog korisnika** pored imena (zeleno, žuto ili crveno).
-- Zeleni prsten oko avatara osobe koja priča, ikonice za ugašen mikrofon i
+- Zelena lampica pored osobe koja priča, ikonice za ugašen mikrofon i
   ugašene zvučnike.
 - Automatsko otkrivanje govora (VAD), jitter buffer i Opus PLC.
-- Interfejs: obojena gornja traka kao na prvom Facebooku, a ispod raspored i
-  ikonice kao u Discordu. Svijetla i tamna tema. Prečice F9 i F10.
+- Klasičan interfejs u svijetlo crvenoj boji, kao stari desktop programi:
+  meni, traka sa ikonicama, stablo kanala i korisnika, panel sa detaljima o
+  označenom, log sa chatom i statusna traka. Ima i tamna tema. Prečice F9 i
+  F10.
 - Jedna adresa servera služi i web stranicu (`/`) i WebSocket (`/ws`), pa radi
   iza Cloudflare tunela bez otvaranja portova.
 
