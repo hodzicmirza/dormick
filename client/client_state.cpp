@@ -276,7 +276,10 @@ void ClientCore::handleMessage(const std::string& data, bool binary) {
       case proto::Type::Error: {
         proto::ErrorMsg m;
         if (!proto::decode(data, m)) return;
-        std::string text = proto::errorText(m.code);
+        // The server's own text says more (e.g. "Too many connections from your address");
+        // if it is missing or odd, use the client's text for that error code.
+        std::string text = m.text;
+        if (text.empty() || text.size() > 200 || !proto::isValidUtf8(text)) text = proto::errorText(m.code);
         if (snap_.state != ConnState::Connected) snap_.lastError = text;
         addLineLocked("", "Error: " + text, ChatLine::Kind::Error);
         break;

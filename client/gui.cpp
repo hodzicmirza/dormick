@@ -1043,7 +1043,7 @@ void App::drawConnectWindow(const Snapshot& s) {
   label(pal_.text, "Server address:");
   ImGui::SetNextItemWidth(-1);
   if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
-  bool enter = ImGui::InputTextWithHint("##server", "dormick.example.com", serverBuf_, sizeof(serverBuf_),
+  bool enter = ImGui::InputTextWithHint("##server", "dormick.hodzicmirza.com", serverBuf_, sizeof(serverBuf_),
                                         ImGuiInputTextFlags_EnterReturnsTrue);
   label(pal_.text, "Nickname:");
   ImGui::SetNextItemWidth(-1);
@@ -1057,7 +1057,7 @@ void App::drawConnectWindow(const Snapshot& s) {
     ImGui::TextWrapped("%s", s.lastError.c_str());
     ImGui::PopStyleColor();
   } else {
-    ImGui::TextColored(f4(pal_.dim), "Example: dormick.example.com or localhost:3000");
+    ImGui::TextColored(f4(pal_.dim), "Official server: dormick.hodzicmirza.com");
   }
   if (!audioStatus_.empty()) {
     ImGui::PushStyleColor(ImGuiCol_Text, pal_.yellow);

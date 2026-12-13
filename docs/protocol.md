@@ -241,7 +241,7 @@ Example, `Welcome(5, "Dormick")`: `81 00 05 07 44 6F 72 6D 69 63 6B`
 | Field | Type | Description |
 |---|---|---|
 | code | `u8` | error code (table below) |
-| text | `str16` | description in English, to show to the user |
+| text | `str16` | description in English, to show to the user (the client shows this text; if it is empty or invalid, it uses its own text for the code) |
 
 | Code | Name | When | Connection closed? |
 |---|---|---|---|
@@ -442,6 +442,9 @@ in some channel.
 | Too many audio packets | the rest silently dropped |
 | Too many users | `Error(ServerFull)`, closes (`--max`, default 64) |
 | Connection silent for 30 s | closes (`--timeout`); that is why the client sends `Ping` every 2 s |
+| No `Hello` within 10 s | closes, even if the connection keeps sending `Ping` |
+| More than 5 connections from one address | `Error(ServerFull, "Too many connections from your address")`, closes (`--max-per-ip`) |
+| 5 wrong channel passwords | `Error(RateLimited, "Too many wrong passwords")`, closes |
 
 What the protocol does **not** do (on purpose, to stay simple):
 

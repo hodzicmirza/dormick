@@ -43,8 +43,11 @@ ServerConfig testConfig() {
       {1, "General", "", 50},
       {2, "Games", "", 50},
       {3, "Private", "password", 50},
-      {4, "Mali", "", 1},
+      {4, "Small", "", 1},
   };
+  // All test clients come from 127.0.0.1, so the per-address limit is raised here;
+  // the tests for that limit set it themselves.
+  cfg.maxPerIp = 1000;
   return cfg;
 }
 
@@ -99,8 +102,9 @@ struct RawClient {
   std::mutex m;
   std::vector<std::string> received;
 
-  explicit RawClient(const std::string& url) {
+  explicit RawClient(const std::string& url, const ix::WebSocketHttpHeaders& headers = {}) {
     ws.setUrl(url);
+    ws.setExtraHeaders(headers);
     ws.disableAutomaticReconnection();
     ws.setOnMessageCallback([this](const ix::WebSocketMessagePtr& msg) {
       if (msg->type == ix::WebSocketMessageType::Open) open = true;
@@ -541,6 +545,73 @@ TEST(http_page_and_health) {
 
   res = http.get(base + "/missing.html", args);
   CHECK_EQ(res->statusCode, 404);
+}
+
+TEST(security_headers) {
+  Server server(testConfig());
+  REQUIRE(server.start());
+  ix::HttpClient http;
+  auto res = http.get("http://127.0.0.1:" + std::to_string(server.port()) + "/", http.createRequest());
+  CHECK_EQ(res->statusCode, 200);
+  CHECK_EQ(res->headers["X-Content-Type-Options"], std::string("nosniff"));
+  CHECK_EQ(res->headers["X-Frame-Options"], std::string("DENY"));
+  CHECK(res->headers["Content-Security-Policy"].find("frame-ancestors 'none'") != std::string::npos);
+}
+
+TEST(too_many_connections_from_one_address) {
+  ServerConfig cfg = testConfig();
+  cfg.maxPerIp = 2;
+  Server server(cfg);
+  REQUIRE(server.start());
+  RawClient a(urlFor(server)), b(urlFor(server));
+  REQUIRE(a.open && b.open);
+  RawClient c(urlFor(server));
+  CHECK(waitFor([&] { return c.gotError(proto::ErrorCode::ServerFull); }));
+  CHECK(waitFor([&] { return c.closed.load(); }));
+  CHECK(!a.closed && !b.closed);
+}
+
+TEST(cloudflare_header_identifies_clients) {
+  // Behind the tunnel every connection comes from 127.0.0.1; the real address is in CF-Connecting-IP.
+  ServerConfig cfg = testConfig();
+  cfg.maxPerIp = 1;
+  Server server(cfg);
+  REQUIRE(server.start());
+  RawClient a(urlFor(server), {{"CF-Connecting-IP", "203.0.113.1"}});
+  RawClient b(urlFor(server), {{"CF-Connecting-IP", "203.0.113.2"}});
+  std::this_thread::sleep_for(300ms);
+  CHECK(a.open && !a.closed);
+  CHECK(b.open && !b.closed);
+  RawClient c(urlFor(server), {{"CF-Connecting-IP", "203.0.113.1"}});
+  CHECK(waitFor([&] { return c.gotError(proto::ErrorCode::ServerFull); }));
+}
+
+TEST(connection_without_login_closed) {
+  // A connection that only pings and never logs in would hold a place forever.
+  ServerConfig cfg = testConfig();
+  cfg.loginTimeoutSec = 1;
+  Server server(cfg);
+  REQUIRE(server.start());
+  RawClient raw(urlFor(server));
+  REQUIRE(raw.open);
+  auto end = std::chrono::steady_clock::now() + 4s;
+  while (!raw.closed && std::chrono::steady_clock::now() < end) {
+    raw.ws.sendBinary(proto::encode(proto::Ping{1, proto::kNoPing}));
+    std::this_thread::sleep_for(200ms);
+  }
+  CHECK(raw.closed.load());
+}
+
+TEST(password_guessing_closes_connection) {
+  ServerConfig cfg = testConfig();
+  cfg.maxWrongPasswords = 3;
+  Server server(cfg);
+  REQUIRE(server.start());
+  TestClient a;
+  REQUIRE(a.connect(server, "Ana"));
+  for (int i = 0; i < 3; i++) a.core.join(3, "guess" + std::to_string(i));
+  CHECK(waitFor([&] { return a.chatContains("Too many wrong passwords"); }));
+  CHECK(waitFor([&] { return a.core.state() != ConnState::Connected; }));
 }
 
 TEST(many_clients_at_once) {

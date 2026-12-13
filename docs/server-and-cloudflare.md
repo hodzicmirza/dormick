@@ -122,6 +122,7 @@ crashes, systemd starts it again after 3 seconds.
 | `--name NAME` | Dormick | name the clients see |
 | `--max N` | 64 | most users at once |
 | `--timeout S` | 30 | close a connection that sends nothing for S seconds (the client pings every 2 s) |
+| `--max-per-ip N` | 5 | most connections from one address (behind the tunnel the address comes from `CF-Connecting-IP`) |
 | `--quiet` | | no log in the console |
 | `--help` | | list of options |
 
@@ -235,7 +236,52 @@ sudo systemctl restart dormick
 
 `channels.txt` is not overwritten, so your channels stay.
 
-## 5. Troubleshooting
+## 5. Security
+
+### What the server does by itself
+
+| Attack | Protection |
+|---|---|
+| Reaching the server around the tunnel | it listens only on `127.0.0.1`; the router has no open ports |
+| Malformed or huge messages | every message is checked to the last byte, at most 4 KB, otherwise the connection is closed |
+| Flooding with messages | token buckets per connection for audio, chat and commands |
+| Filling the server with connections | at most `--max-per-ip` (5) connections per address, `--max` (64) in total, and a connection that does not log in within 10 s is closed even if it pings |
+| Guessing a channel password | constant-time comparison; after 5 wrong passwords the connection is closed |
+| Faking the client address | `CF-Connecting-IP` is trusted only for connections from `127.0.0.1` (cloudflared) |
+| Reading files through the web page | only plain names from the web folder (no `/`, `..` or hidden files); Crow's own `static/` folder is turned off |
+| Clickjacking, content sniffing | `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` |
+| A bug in the server | systemd sandbox: its own user, read-only system, no capabilities, a system call filter, `MemoryMax=512M`, `TasksMax=128` |
+
+Check the sandbox and the open ports on the server:
+
+```bash
+systemd-analyze security dormick      # should say about 1.3 "OK"
+sudo ss -ltnp | grep 3000             # must show 127.0.0.1:3000, not 0.0.0.0
+```
+
+### Recommended Cloudflare settings
+
+In the Cloudflare dashboard, for your domain:
+
+- **SSL/TLS -> Edge Certificates:** turn on *Always Use HTTPS* and set the
+  *Minimum TLS Version* to 1.2.
+- **Security -> WAF -> Rate limiting rules:** one rule, for example "URI Path
+  equals `/ws`, more than 20 requests in 10 seconds from the same IP -> Block
+  for 1 minute". A normal client opens `/ws` once per connection.
+- **Do not** turn on *Bot Fight Mode*, *Under Attack Mode* or a *Managed
+  Challenge* for this hostname: the desktop app is not a browser and cannot
+  solve a challenge, so it would not be able to connect.
+
+### The Debian machine itself
+
+- Keep it updated: `sudo apt install unattended-upgrades` installs security
+  updates automatically.
+- Do not forward any port to it (the tunnel does not need one). If you use
+  SSH, allow only keys (`PasswordAuthentication no` in
+  `/etc/ssh/sshd_config`).
+- Update Dormick when a new release comes out (section 4).
+
+## 6. Troubleshooting
 
 | Symptom | Cause and fix |
 |---|---|
@@ -247,7 +293,7 @@ sudo systemctl restart dormick
 | Choppy voice | Help -> Voice statistics: if "Underruns" keeps growing, the network is unstable (Wi-Fi, home upload). The server's upload must handle ~60 kbit/s × number of listeners per speaker. |
 | "That name is already taken", but nobody is connected | The client lost the internet without logging out cleanly, so the server is still waiting. After 30 s without a ping the server removes it (`--timeout`). |
 
-## 6. Alternatives (if UDP is ever needed)
+## 7. Alternatives (if UDP is ever needed)
 
 The Cloudflare Tunnel is the simplest option and free, but it does not pass
 UDP. If even lower latency were needed:

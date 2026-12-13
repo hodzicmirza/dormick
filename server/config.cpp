@@ -135,6 +135,7 @@ const char* usageText() {
       "  --name NAME       server name shown to clients\n"
       "  --max N           maximum number of users (default 64)\n"
       "  --timeout S       close connections silent for S seconds (default 30)\n"
+      "  --max-per-ip N    most connections from one IP address (default 5)\n"
       "  --quiet           do not print events to the console\n"
       "  --help            show this message\n";
 }
@@ -175,6 +176,10 @@ bool parseArgs(int argc, char** argv, ServerConfig& cfg, std::string& error) {
       if (!value(v)) return false;
       if (!toInt(v, 1, 1000, n)) { error = "--max must be 1-1000"; return false; }
       cfg.maxUsers = static_cast<std::size_t>(n);
+    } else if (a == "--max-per-ip") {
+      if (!value(v)) return false;
+      if (!toInt(v, 1, 1000, n)) { error = "--max-per-ip must be 1-1000"; return false; }
+      cfg.maxPerIp = static_cast<std::size_t>(n);
     } else if (a == "--timeout") {
       if (!value(v)) return false;
       if (!toInt(v, 5, 3600, n)) { error = "--timeout must be 5-3600 seconds"; return false; }

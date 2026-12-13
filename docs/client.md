@@ -19,7 +19,9 @@ On start the **Connect to server** window opens. Later you can open it from
    is not signed: on Windows click *More info -> Run anyway*, on macOS the
    first time right-click -> *Open*. On Linux first run
    `sudo apt install libopus0 libportaudio2 libgl1`.
-2. In **Server address** type the address, for example `dormick.example.com`.
+2. **Server address** is already filled in with the official server,
+   `dormick.hodzicmirza.com`. For your own server type its address instead,
+   for example `dormick.example.com` or `localhost:3000`.
 3. In **Nickname** type a nickname (1-24 characters; letters like č ć š đ ž
    are fine).
 4. Click **Connect** or press Enter.
@@ -204,7 +206,7 @@ A plain text file, which you can also edit by hand:
 | macOS | `~/Library/Application Support/dormick/settings.txt` |
 
 ```
-server=dormick.example.com
+server=dormick.hodzicmirza.com
 name=Mirza
 input_device=
 output_device=
