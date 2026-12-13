@@ -143,22 +143,26 @@ da tiho preskoči zakrpu.
 
 ### Izgled
 
-Cijeli interfejs je u `client/gui.cpp`. Raspored je kao u Discordu: lijevo
-kolona sa kanalima i korisnicima, dolje lijevo panel "Voice Connected" (kad si
-u kanalu) i panel sa tvojim imenom i dugmadima za mikrofon, zvučnike i
-postavke, desno chat. Gornja traka je kao na prvom Facebooku: puna boja i logo
-malim slovima.
+Cijeli interfejs je u `client/gui.cpp`. Izgled je kao kod klasičnih
+glasovnih programa iz 2000-ih, ali u svijetlo crvenim bojama. Odozgo prema
+dolje: meni (`drawMenuBar`), traka sa ikonicama (`drawToolbar`), lijevo
+stablo kanala i korisnika (`drawTree`), desno panel sa detaljima o onome što
+je označeno u stablu (`drawInfo`), ispod log sa chatom (`drawLog`) i skroz
+dolje statusna traka (`drawStatusBar`).
 
-- Boje su u strukturi `Palette` (svijetla i tamna tema, `lightPalette()` i
-  `darkPalette()`), a `applyTheme()` ih prenese u ImGui stil.
+- Boje su u strukturi `Palette` (svijetlo crvena i tamna tema,
+  `lightPalette()` i `darkPalette()`), a `applyTheme()` ih prenese u ImGui
+  stil: bez zaobljenih uglova, sa tankim ivicama.
+- 3D efekat (ispupcena dugmad, udubljeni paneli) crta funkcija `bevel()` sa
+  dvije linije: svijetlom gore-lijevo i tamnom dolje-desno, ili obrnuto.
 - Ikonice su iz fonta Font Awesome. Font se ugradi u program, a svaka ikonica
   je običan UTF-8 tekst iz `client/icons.h` (npr. `ICON_MIC`), pa se može
   staviti u bilo koji tekst ili dugme.
-- Redovi u listi kanala i korisnika se crtaju ručno preko `ImDrawList`
-  (avatar kao krug sa početnim slovom, ime, ping desno), a ispod njih je
-  nevidljivo dugme (`InvisibleButton`) koje prima klik i hover.
-- Boja avatara se računa iz imena (FNV hash), pa ista osoba ima istu boju kod
-  svih korisnika.
+- Redovi stabla se crtaju ručno preko `ImDrawList` (`drawTreeRow`: linije
+  stabla, ikonica, ime, ikonice za mute/deafen, ping desno), a ispod njih je
+  nevidljivo dugme (`InvisibleButton`) koje prima klik, dupli klik i hover.
+- Šta je označeno pamte `sel_` (server, kanal ili korisnik) i `selId_`. Ako
+  označeni kanal ili korisnik nestane, oznaka se vrati na server.
 
 ### Zašto ImGui
 
@@ -166,7 +170,7 @@ Dear ImGui je "immediate mode" biblioteka: nema objekata za dugmad i prozore,
 nego se svaki frame pozovu funkcije koje crtaju (`if (ImGui::Button("Connect")) ...`).
 Za mali program sa par ekrana to je najkraći kod, radi isto na sva tri sistema
 (preko GLFW-a i OpenGL-a), a uz malo crtanja preko `ImDrawList` može izgledati
-moderno: zaobljeni uglovi, avatari, ikonice.
+kako god hoćemo: ovdje kao stari desktop program sa stablom i 3D ivicama.
 
 ## Zašto ovakav dizajn, ukratko
 
