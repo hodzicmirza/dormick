@@ -23,7 +23,7 @@ int main(int argc, char** argv) {
     return 1;
   }
 
-  // Crow sam hvata Ctrl+C (SIGINT) i SIGTERM (systemctl stop) i uredno gasi server.
+  // Crow catches Ctrl+C (SIGINT) and SIGTERM (systemctl stop) itself and shuts the server down cleanly.
   server.wait();
   std::cout << "Server stopped." << std::endl;
   return 0;

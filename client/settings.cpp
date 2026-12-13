@@ -30,7 +30,7 @@ std::string configDir() {
 }
 
 void makeDirs(const std::string& dir) {
-  // Napravi svaki nivo foldera redom (kao "mkdir -p").
+  // Create each folder level in turn (like "mkdir -p").
   for (std::size_t i = 1; i <= dir.size(); i++) {
     if (i == dir.size() || dir[i] == '/' || dir[i] == '\\') {
       std::string part = dir.substr(0, i);

@@ -9,10 +9,10 @@
 namespace dormick {
 
 namespace {
-// Poslije zadnjeg glasnog okvira saljemo jos 400 ms, da ne odsijecamo
-// krajeve rijeci i kratke pauze izmedju rijeci.
+// After the last loud frame we send 400 ms more, so we do not cut off
+// the ends of words and short pauses between words.
 constexpr int kHangFrames = 20;
-// Ako se red okvira napuni (npr. mreza zapne), bacamo stare.
+// If the frame queue fills up (e.g. the network stalls), we drop old frames.
 constexpr std::size_t kMaxQueue = 25;
 }  // namespace
 
@@ -70,7 +70,7 @@ bool AudioEngine::start(int inputDevice, int outputDevice, VoiceMixer* mixer, Se
   send_ = std::move(send);
   lastError_.clear();
 
-  // ---- izlaz (zvucnici) ----
+  // ---- output (speakers) ----
   PaDeviceIndex outDev = outputDevice >= 0 ? outputDevice : Pa_GetDefaultOutputDevice();
   if (outDev != paNoDevice) {
     PaStreamParameters p{};
@@ -90,7 +90,7 @@ bool AudioEngine::start(int inputDevice, int outputDevice, VoiceMixer* mixer, Se
     lastError_ = "No output device";
   }
 
-  // ---- ulaz (mikrofon) ----
+  // ---- input (microphone) ----
   PaDeviceIndex inDev = inputDevice >= 0 ? inputDevice : Pa_GetDefaultInputDevice();
   if (inDev != paNoDevice) {
     PaStreamParameters p{};
@@ -153,8 +153,8 @@ int AudioEngine::inputCallback(const void* in, void*, unsigned long frames, cons
   for (unsigned long i = 0; i < frames; i++) {
     self->accum_.push_back(samples[i] * gain);
     if (self->accum_.size() == static_cast<std::size_t>(proto::kFrameSamples)) {
-      // Pun okvir od 20 ms: predaj ga niti za slanje. Ovaj mutex je kratak
-      // (samo premjestanje vektora), pa ne usporava zvucnu karticu.
+      // A full 20 ms frame: hand it to the sender thread. This mutex is short
+      // (it only moves a vector), so it does not slow down the sound card.
       {
         std::lock_guard<std::mutex> lock(self->qMtx_);
         self->queue_.push_back(std::move(self->accum_));
@@ -192,14 +192,14 @@ void AudioEngine::senderLoop() {
       queue_.pop_front();
     }
 
-    // Ogranici na -1..1 (pojacanje mikrofona moze preci granicu).
+    // Clamp to -1..1 (microphone gain can go over the limit).
     for (float& s : frame) s = s > 1.0f ? 1.0f : (s < -1.0f ? -1.0f : s);
 
     float level = levelDb(frame.data(), frame.size());
     inputLevelDb = level;
 
-    // VAD (voice activity detection): saljemo samo kad neko prica.
-    // Tisina se ne salje uopste - to stedi mrezu i server.
+    // VAD (voice activity detection): we send only when someone is speaking.
+    // Silence is not sent at all - that saves the network and the server.
     if (level > vadThresholdDb.load()) {
       hangFrames_ = kHangFrames;
     } else if (hangFrames_ > 0) {
@@ -211,8 +211,8 @@ void AudioEngine::senderLoop() {
     if (!talk || !send_) continue;
 
     if (!encoder_.encode(frame.data(), packet)) continue;
-    // seq povecavamo samo za poslane pakete. Tako primalac nakon
-    // pauze ne misli da su se izgubile stotine paketa.
+    // We increase seq only for packets we send. That way the receiver does not
+    // think hundreds of packets were lost after a pause.
     if (send_(seq_, packet)) {
       seq_++;
       packetsSent++;

@@ -5,7 +5,7 @@ namespace proto {
 
 namespace {
 
-// Pise brojeve i stringove u bafer (big-endian).
+// Writes numbers and strings into a buffer (big-endian).
 class Writer {
  public:
   explicit Writer(Type t) { buf_.push_back(static_cast<char>(t)); }
@@ -19,13 +19,13 @@ class Writer {
     u16(static_cast<uint16_t>(v >> 16));
     u16(static_cast<uint16_t>(v & 0xFFFF));
   }
-  // Kratki string: duzina u jednom bajtu (najvise 255).
+  // Short string: length in one byte (at most 255).
   void str8(const std::string& s) {
     std::size_t n = s.size() > 255 ? 255 : s.size();
     u8(static_cast<uint8_t>(n));
     buf_.append(s, 0, n);
   }
-  // Dugi string: duzina u dva bajta.
+  // Long string: length in two bytes.
   void str16(const std::string& s) {
     std::size_t n = s.size() > 65535 ? 65535 : s.size();
     u16(static_cast<uint16_t>(n));
@@ -39,8 +39,8 @@ class Writer {
   std::string buf_;
 };
 
-// Cita iz bafera. Ako se pokusa citati preko kraja, ok() postaje false
-// i sve sljedece vrijednosti su nule - nikad ne citamo izvan memorije.
+// Reads from a buffer. If it tries to read past the end, ok() becomes false
+// and all later values are zero - we never read outside the memory.
 class Reader {
  public:
   Reader(const std::string& msg, Type expected) : msg_(msg) {
@@ -112,7 +112,7 @@ UserInfo readUser(Reader& r) {
 
 }  // namespace
 
-// ------------------------------- kodiranje ---------------------------------
+// ------------------------------- encoding ----------------------------------
 
 std::string encode(const Hello& m) {
   Writer w(Type::Hello);
@@ -233,7 +233,7 @@ std::string encode(const Pings& m) {
   return w.take();
 }
 
-// ------------------------------ dekodiranje --------------------------------
+// ------------------------------- decoding ----------------------------------
 
 bool peekType(const std::string& msg, Type& out) {
   if (msg.empty()) return false;
@@ -363,7 +363,7 @@ bool decode(const std::string& msg, Pings& out) {
   return r.done();
 }
 
-// ------------------------------- pomocne -----------------------------------
+// ------------------------------- helpers -----------------------------------
 
 const char* typeName(Type t) {
   switch (t) {
@@ -428,7 +428,7 @@ bool isValidUtf8(const std::string& s) {
       if ((cc & 0xC0) != 0x80) return false;
       cp = (cp << 6) | (cc & 0x3F);
     }
-    // Odbij "preduge" zapise i nedozvoljene vrijednosti.
+    // Reject "overlong" encodings and forbidden values.
     if ((len == 2 && cp < 0x80) || (len == 3 && cp < 0x800) || (len == 4 && cp < 0x10000)) return false;
     if (cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) return false;
     i += len;
@@ -441,7 +441,7 @@ bool isValidName(const std::string& name) {
   if (!isValidUtf8(name)) return false;
   if (name.front() == ' ' || name.back() == ' ') return false;
   for (unsigned char c : name) {
-    if (c < 0x20 || c == 0x7F) return false;  // kontrolni znakovi
+    if (c < 0x20 || c == 0x7F) return false;  // control characters
   }
   return true;
 }

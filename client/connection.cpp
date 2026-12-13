@@ -19,18 +19,18 @@ void Connection::open(const std::string& url) {
   close();
   ws_.reset(new ix::WebSocket());
   ws_->setUrl(url);
-  // Ponovno spajanje radimo rucno (dugme "Connect"), ne automatski.
+  // Reconnecting is done by hand (the "Connect" button), not automatically.
   ws_->disableAutomaticReconnection();
-  // WebSocket "ping" okvir svakih 20 s drzi vezu zivom kroz Cloudflare
-  // (on zatvara veze koje su ~100 s bez ikakvog saobracaja).
+  // A WebSocket "ping" frame every 20 s keeps the connection alive through Cloudflare
+  // (it closes connections that have ~100 s without any traffic).
   ws_->setPingInterval(20);
   ws_->setHandshakeTimeout(10);
 
   ix::SocketTLSOptions tls;
 #ifdef DORMICK_CA_FILE
-  tls.caFile = DORMICK_CA_FILE;  // mbedTLS na Linuxu ne zna sam naci sistemske certifikate
+  tls.caFile = DORMICK_CA_FILE;  // mbedTLS on Linux cannot find the system certificates by itself
 #else
-  tls.caFile = "SYSTEM";  // provjeri certifikat preko sistemskih CA certifikata
+  tls.caFile = "SYSTEM";  // check the certificate against the system CA certificates
 #endif
   ws_->setTLSOptions(tls);
 

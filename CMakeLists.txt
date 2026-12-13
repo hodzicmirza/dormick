@@ -6,25 +6,25 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
-  set(CMAKE_BUILD_TYPE Release CACHE STRING "Tip builda" FORCE)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
-# Server se pokrece na Linuxu (Debian), pa ga po defaultu gradimo samo tamo.
+# The server runs on Linux (Debian), so by default we build it only there.
 if(UNIX AND NOT APPLE)
   set(_server_default ON)
 else()
   set(_server_default OFF)
 endif()
 
-option(DORMICK_BUILD_SERVER "Izgradi server" ${_server_default})
-option(DORMICK_BUILD_CLIENT "Izgradi desktop klijent (GUI)" ON)
-option(DORMICK_BUILD_TESTS  "Izgradi testove" ON)
+option(DORMICK_BUILD_SERVER "Build the server" ${_server_default})
+option(DORMICK_BUILD_CLIENT "Build the desktop client (GUI)" ON)
+option(DORMICK_BUILD_TESTS  "Build the tests" ON)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(Dependencies)
 
 # ---------------------------------------------------------------------------
-# Zajednicki kod: protokol + jitter buffer (bez ikakvih vanjskih biblioteka)
+# Shared code: protocol + jitter buffer (no external libraries at all)
 # ---------------------------------------------------------------------------
 add_library(dormick_common STATIC
   common/protocol.cpp
@@ -55,13 +55,13 @@ if(DORMICK_BUILD_SERVER)
 endif()
 
 # ---------------------------------------------------------------------------
-# Klijent
+# Client
 # ---------------------------------------------------------------------------
 if(DORMICK_BUILD_CLIENT OR DORMICK_BUILD_TESTS)
   dormick_fetch_client_net_deps()   # IXWebSocket, Opus
 
-  # Jezgro klijenta: mreza + stanje + Opus. Nema GUI ni zvucne kartice,
-  # pa ga mogu koristiti i testovi.
+  # Client core: network + state + Opus. No GUI and no sound card,
+  # so the tests can use it too.
   add_library(dormick_client_core STATIC
     client/connection.cpp
     client/client_state.cpp
@@ -74,7 +74,7 @@ if(DORMICK_BUILD_CLIENT OR DORMICK_BUILD_TESTS)
     target_compile_definitions(dormick_client_core PRIVATE DORMICK_CA_FILE="/etc/ssl/certs/ca-certificates.crt")
   endif()
 
-  # Konzolni bot za provjeru servera (bez GUI-ja i zvucne kartice).
+  # Console bot for checking a server (no GUI and no sound card).
   add_executable(dormick_bot tools/dormick_bot.cpp)
   target_link_libraries(dormick_bot PRIVATE dormick_client_core)
 endif()
@@ -82,8 +82,8 @@ endif()
 if(DORMICK_BUILD_CLIENT)
   dormick_fetch_client_gui_deps()   # PortAudio, GLFW, Dear ImGui
 
-  # Fontovi se ugradjuju u program kao nizovi bajtova, da bi radila slova
-  # č ć š đ ž i ikonice bez obzira na operativni sistem.
+  # Fonts are embedded in the program as byte arrays, so the letters
+  # č ć š đ ž and the icons work on every operating system.
   set(_fonts
     "DejaVuSans.ttf|dormick_font_regular"
     "DejaVuSans-Bold.ttf|dormick_font_bold"
@@ -100,7 +100,7 @@ if(DORMICK_BUILD_CLIENT)
       COMMAND ${CMAKE_COMMAND} -DINPUT=${_src} -DOUTPUT=${_cpp} -DNAME=${_name}
               -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedFile.cmake"
       DEPENDS "${_src}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedFile.cmake"
-      COMMENT "Ugradjujem ${_file} u klijent")
+      COMMENT "Embedding ${_file} into the client")
     list(APPEND _font_cpps "${_cpp}")
   endforeach()
 
@@ -114,7 +114,7 @@ if(DORMICK_BUILD_CLIENT)
   target_link_libraries(dormick PRIVATE dormick_client_core dormick_portaudio imgui_glfw)
 
   if(WIN32)
-    # Bez crnog konzolnog prozora. Koristimo obicni main(), pa MSVC-u kazemo odakle krece.
+    # No black console window. We use a plain main(), so we tell MSVC where to start.
     set_target_properties(dormick PROPERTIES WIN32_EXECUTABLE ON)
     if(MSVC)
       target_link_options(dormick PRIVATE /ENTRY:mainCRTStartup)
@@ -130,14 +130,14 @@ if(DORMICK_BUILD_CLIENT)
 endif()
 
 # ---------------------------------------------------------------------------
-# Testovi
+# Tests
 # ---------------------------------------------------------------------------
 if(DORMICK_BUILD_TESTS)
   enable_testing()
 
   add_executable(test_protocol tests/test_protocol.cpp)
   target_link_libraries(test_protocol PRIVATE dormick_common)
-  add_test(NAME protokol COMMAND test_protocol)
+  add_test(NAME protocol COMMAND test_protocol)
 
   add_executable(test_jitter tests/test_jitter.cpp)
   target_link_libraries(test_jitter PRIVATE dormick_common)
@@ -145,16 +145,16 @@ if(DORMICK_BUILD_TESTS)
 
   add_executable(test_audio tests/test_audio.cpp)
   target_link_libraries(test_audio PRIVATE dormick_client_core)
-  add_test(NAME opus_i_mikser COMMAND test_audio)
+  add_test(NAME opus_and_mixer COMMAND test_audio)
 
   if(DORMICK_BUILD_SERVER)
     add_executable(test_integration tests/test_integration.cpp)
     target_link_libraries(test_integration PRIVATE dormick_server_lib dormick_client_core)
-    add_test(NAME integracija COMMAND test_integration)
-    set_tests_properties(integracija PROPERTIES TIMEOUT 120)
+    add_test(NAME integration COMMAND test_integration)
+    set_tests_properties(integration PROPERTIES TIMEOUT 120)
 
     add_executable(test_config tests/test_config.cpp)
     target_link_libraries(test_config PRIVATE dormick_server_lib)
-    add_test(NAME konfiguracija COMMAND test_config)
+    add_test(NAME config COMMAND test_config)
   endif()
 endif()

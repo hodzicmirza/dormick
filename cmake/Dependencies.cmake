@@ -1,7 +1,7 @@
-# Vanjske biblioteke.
+# External libraries.
 #
-# Pravilo: ako biblioteka postoji na sistemu (Linux, pkg-config) koristimo nju,
-# a ako ne postoji (Windows, macOS) CMake je sam skine i izgradi (FetchContent).
+# Rule: if a library exists on the system (Linux, pkg-config) we use it,
+# and if not (Windows, macOS) CMake downloads and builds it itself (FetchContent).
 
 include(FetchContent)
 find_package(PkgConfig QUIET)
@@ -9,18 +9,18 @@ find_package(Threads REQUIRED)
 
 set(FETCHCONTENT_QUIET ON)
 
-# Neke starije biblioteke (PortAudio 19.7, mbedTLS 2.28) traze CMake 2.8,
-# a CMake 4 odbija tako stare projekte bez ovoga.
+# Some older libraries (PortAudio 19.7, mbedTLS 2.28) ask for CMake 2.8,
+# and CMake 4 refuses such old projects without this.
 set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 
-# Za provjeru na Linuxu: ignorisi sistemske biblioteke i sve izgradi iz
-# izvora, isto kao na Windowsu i macOS-u.
-option(DORMICK_FORCE_FETCH "Ne koristi sistemske Opus/PortAudio/GLFW" OFF)
-option(DORMICK_USE_MBEDTLS "mbedTLS umjesto OpenSSL-a i na Linuxu (za provjeru)" OFF)
+# For checking on Linux: ignore the system libraries and build everything from
+# source, the same as on Windows and macOS.
+option(DORMICK_FORCE_FETCH "Do not use the system Opus/PortAudio/GLFW" OFF)
+option(DORMICK_USE_MBEDTLS "mbedTLS instead of OpenSSL on Linux too (for checking)" OFF)
 
 # ---------------------------------------------------------------------------
-# Server: Crow (HTTP + WebSocket) i standalone Asio. Oba su header-only.
-# SOURCE_SUBDIR na nepostojeci folder znaci "samo skini, nemoj graditi".
+# Server: Crow (HTTP + WebSocket) and standalone Asio. Both are header-only.
+# SOURCE_SUBDIR pointing to a missing folder means "only download, do not build".
 # ---------------------------------------------------------------------------
 macro(dormick_fetch_server_deps)
   FetchContent_Declare(asio
@@ -35,10 +35,10 @@ macro(dormick_fetch_server_deps)
     SOURCE_SUBDIR  _ne_gradi_)
   FetchContent_MakeAvailable(asio crow)
 
-  # Zakrpa: Crow ne ukljucuje TCP_NODELAY na primljenim konekcijama.
-  # Bez toga Nagle-ov algoritam zadrzava male pakete (nas zvuk je ~80 bajta)
-  # i do 40 ms, sto se jasno cuje kao kasnjenje. Ubacujemo jednu liniju
-  # odmah poslije accept() poziva.
+  # Patch: Crow does not turn on TCP_NODELAY on accepted connections.
+  # Without it Nagle's algorithm holds small packets (our audio is ~80 bytes)
+  # for up to 40 ms, which is clearly heard as delay. We insert one line
+  # right after the accept() call.
   set(_crow_srv "${crow_SOURCE_DIR}/include/crow/http_server.h")
   file(READ "${_crow_srv}" _crow_txt)
   string(FIND "${_crow_txt}" "DORMICK_NODELAY" _crow_patched)
@@ -48,15 +48,15 @@ macro(dormick_fetch_server_deps)
       "                      if (!ec)\n                      {\n                          error_code nd_ec; /* DORMICK_NODELAY */\n                          p->socket().set_option(asio::ip::tcp::no_delay(true), nd_ec);\n                          asio::post(ic,"
       _crow_new "${_crow_txt}")
     if(_crow_new STREQUAL _crow_txt)
-      message(FATAL_ERROR "Ne mogu zakrpiti Crow (TCP_NODELAY): kod se promijenio")
+      message(FATAL_ERROR "Cannot patch Crow (TCP_NODELAY): the code has changed")
     endif()
     file(WRITE "${_crow_srv}" "${_crow_new}")
-    message(STATUS "Crow: ukljucen TCP_NODELAY")
+    message(STATUS "Crow: TCP_NODELAY enabled")
   endif()
 
-  # Zakrpa 2: kad klijent posalje poruku vecu od dozvoljene, Crow zatvori vezu
-  # ali objekat konekcije nikad ne obrise (zastavica is_reading ostane true).
-  # Svaki takav pokusaj bi ostavio ~4.5 KB u memoriji servera.
+  # Patch 2: when a client sends a message larger than allowed, Crow closes the connection
+  # but never deletes the connection object (the is_reading flag stays true).
+  # Each such attempt would leave ~4.5 KB in the server's memory.
   set(_crow_ws "${crow_SOURCE_DIR}/include/crow/websocket.h")
   file(READ "${_crow_ws}" _crow_txt)
   string(FIND "${_crow_txt}" "DORMICK_LEAKFIX" _crow_patched)
@@ -66,15 +66,15 @@ macro(dormick_fetch_server_deps)
       "                                error_handler_(*this, \"Message length exceeds maximum payload.\");\n                            is_reading = false; /* DORMICK_LEAKFIX */\n                            check_destroy(MessageTooBig);"
       _crow_new "${_crow_txt}")
     if(_crow_new STREQUAL _crow_txt)
-      message(FATAL_ERROR "Ne mogu zakrpiti Crow (curenje memorije): kod se promijenio")
+      message(FATAL_ERROR "Cannot patch Crow (memory leak): the code has changed")
     endif()
     file(WRITE "${_crow_ws}" "${_crow_new}")
-    message(STATUS "Crow: popravljeno curenje memorije kod prevelikih poruka")
+    message(STATUS "Crow: fixed the memory leak on oversized messages")
   endif()
 
-  # Zakrpa 3: stop() postavlja zastavicu shutting_down_ iz jedne niti, a nit
-  # koja prima nove konekcije je cita u isto vrijeme. Obican bool tu nije
-  # dovoljan (ThreadSanitizer to prijavi kao data race), treba std::atomic.
+  # Patch 3: stop() sets the shutting_down_ flag from one thread, while the thread
+  # that accepts new connections reads it at the same time. A plain bool is not
+  # enough there (ThreadSanitizer reports it as a data race), it needs std::atomic.
   file(READ "${_crow_srv}" _crow_txt)
   string(FIND "${_crow_txt}" "DORMICK_ATOMIC" _crow_patched)
   if(_crow_patched EQUAL -1)
@@ -83,10 +83,10 @@ macro(dormick_fetch_server_deps)
       "        std::atomic<bool> shutting_down_{false}; /* DORMICK_ATOMIC */"
       _crow_new "${_crow_txt}")
     if(_crow_new STREQUAL _crow_txt)
-      message(FATAL_ERROR "Ne mogu zakrpiti Crow (shutting_down_): kod se promijenio")
+      message(FATAL_ERROR "Cannot patch Crow (shutting_down_): the code has changed")
     endif()
     file(WRITE "${_crow_srv}" "${_crow_new}")
-    message(STATUS "Crow: shutting_down_ je sada std::atomic")
+    message(STATUS "Crow: shutting_down_ is now std::atomic")
   endif()
 
   add_library(crow_headers INTERFACE)
@@ -98,17 +98,17 @@ macro(dormick_fetch_server_deps)
 endmacro()
 
 # ---------------------------------------------------------------------------
-# Klijent (mreza): IXWebSocket i Opus
+# Client (network): IXWebSocket and Opus
 # ---------------------------------------------------------------------------
 macro(dormick_fetch_client_net_deps)
-  # IXWebSocket: WebSocket klijent koji radi na Linuxu, Windowsu i macOS-u.
-  # TLS (wss://) je potreban jer Cloudflare tunel radi preko HTTPS-a.
+  # IXWebSocket: a WebSocket client that works on Linux, Windows and macOS.
+  # TLS (wss://) is needed because the Cloudflare Tunnel works over HTTPS.
   set(USE_TLS ON CACHE BOOL "" FORCE)
   set(USE_ZLIB OFF CACHE BOOL "" FORCE)
   set(IXWEBSOCKET_INSTALL OFF CACHE BOOL "" FORCE)
   if(WIN32 OR DORMICK_USE_MBEDTLS)
-    # Na Windowsu koristimo mbedTLS koji CMake sam skine (nema OpenSSL-a).
-    # DORMICK_USE_MBEDTLS=ON sluzi da se ovo provjeri i na Linuxu.
+    # On Windows we use mbedTLS, which CMake downloads itself (there is no OpenSSL).
+    # DORMICK_USE_MBEDTLS=ON lets you check this on Linux too.
     set(USE_MBED_TLS ON CACHE BOOL "" FORCE)
     dormick_fetch_mbedtls()
   elseif(NOT APPLE)
@@ -120,10 +120,10 @@ macro(dormick_fetch_client_net_deps)
     GIT_SHALLOW    TRUE)
   FetchContent_MakeAvailable(ixwebsocket)
   if(WIN32 OR DORMICK_USE_MBEDTLS)
-    # IXWebSocket ovo postavlja samo kad sam trazi mbedTLS; mi smo ga vec dali.
+    # IXWebSocket sets this only when it looks for mbedTLS itself; we already provided it.
     target_compile_definitions(ixwebsocket PRIVATE IXWEBSOCKET_USE_MBED_TLS_MIN_VERSION_3)
   endif()
-  # IXWebSocket ima upozorenja koja nisu nasa briga.
+  # IXWebSocket has warnings that are not our concern.
   if(NOT MSVC)
     target_compile_options(ixwebsocket PRIVATE -w)
   endif()
@@ -136,7 +136,7 @@ macro(dormick_fetch_client_net_deps)
     if(OPUS_FOUND)
       target_link_libraries(dormick_opus INTERFACE PkgConfig::OPUS)
       set(_have_sys_opus TRUE)
-      message(STATUS "Opus: sistemska biblioteka ${OPUS_VERSION}")
+      message(STATUS "Opus: system library ${OPUS_VERSION}")
     endif()
   endif()
   if(NOT _have_sys_opus)
@@ -150,7 +150,7 @@ macro(dormick_fetch_client_net_deps)
       GIT_SHALLOW    TRUE)
     FetchContent_MakeAvailable(opus)
     target_link_libraries(dormick_opus INTERFACE opus)
-    message(STATUS "Opus: skinut i izgradjen iz izvora")
+    message(STATUS "Opus: downloaded and built from source")
   endif()
 endmacro()
 
@@ -160,10 +160,10 @@ macro(dormick_fetch_mbedtls)
   set(MBEDTLS_FATAL_WARNINGS OFF CACHE BOOL "" FORCE)
   FetchContent_Declare(mbedtls
     GIT_REPOSITORY https://github.com/Mbed-TLS/mbedtls.git
-    GIT_TAG        v3.6.2       # IXWebSocket 11.4.6 trazi mbedTLS 3.6 (LTS)
+    GIT_TAG        v3.6.2       # IXWebSocket 11.4.6 needs mbedTLS 3.6 (LTS)
     GIT_SHALLOW    TRUE)
   FetchContent_MakeAvailable(mbedtls)
-  # IXWebSocket trazi mbedTLS preko find_package/find_path; ovdje mu kazemo gdje je.
+  # IXWebSocket looks for mbedTLS with find_package/find_path; here we tell it where it is.
   set(MBEDTLS_INCLUDE_DIRS "${mbedtls_SOURCE_DIR}/include" CACHE PATH "" FORCE)
   set(MBEDTLS_LIBRARY mbedtls CACHE STRING "" FORCE)
   set(MBEDX509_LIBRARY mbedx509 CACHE STRING "" FORCE)
@@ -173,7 +173,7 @@ macro(dormick_fetch_mbedtls)
 endmacro()
 
 # ---------------------------------------------------------------------------
-# Klijent (GUI i zvuk): PortAudio, GLFW, Dear ImGui
+# Client (GUI and audio): PortAudio, GLFW, Dear ImGui
 # ---------------------------------------------------------------------------
 macro(dormick_fetch_client_gui_deps)
   # PortAudio
@@ -184,7 +184,7 @@ macro(dormick_fetch_client_gui_deps)
     if(PORTAUDIO_FOUND)
       target_link_libraries(dormick_portaudio INTERFACE PkgConfig::PORTAUDIO)
       set(_have_sys_pa TRUE)
-      message(STATUS "PortAudio: sistemska biblioteka")
+      message(STATUS "PortAudio: system library")
     endif()
   endif()
   if(NOT _have_sys_pa)
@@ -192,8 +192,8 @@ macro(dormick_fetch_client_gui_deps)
     set(PA_BUILD_STATIC ON CACHE BOOL "" FORCE)
     set(PA_BUILD_TESTS OFF CACHE BOOL "" FORCE)
     set(PA_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
-    # PortAudio na MSVC-u inace trazi staticki runtime (/MT), a ostatak projekta
-    # koristi dinamicki (/MD); to se ne moze linkati zajedno.
+    # Otherwise PortAudio on MSVC wants the static runtime (/MT), while the rest of the project
+    # uses the dynamic one (/MD); those cannot be linked together.
     set(PA_DLL_LINK_WITH_STATIC_RUNTIME OFF CACHE BOOL "" FORCE)
     set(PA_USE_JACK OFF CACHE BOOL "" FORCE)
     FetchContent_Declare(portaudio
@@ -206,10 +206,10 @@ macro(dormick_fetch_client_gui_deps)
     else()
       target_link_libraries(dormick_portaudio INTERFACE portaudio)
     endif()
-    message(STATUS "PortAudio: skinut i izgradjen iz izvora")
+    message(STATUS "PortAudio: downloaded and built from source")
   endif()
 
-  # GLFW (prozor + OpenGL kontekst)
+  # GLFW (window + OpenGL context)
   if(NOT DORMICK_FORCE_FETCH)
     find_package(glfw3 3.3 QUIET)
   endif()
@@ -218,7 +218,7 @@ macro(dormick_fetch_client_gui_deps)
     set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
     set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
     set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
-    set(GLFW_BUILD_WAYLAND OFF CACHE BOOL "" FORCE)  # X11 radi i pod Waylandom (XWayland)
+    set(GLFW_BUILD_WAYLAND OFF CACHE BOOL "" FORCE)  # X11 also works under Wayland (XWayland)
     FetchContent_Declare(glfw
       GIT_REPOSITORY https://github.com/glfw/glfw.git
       GIT_TAG        3.4
@@ -227,7 +227,7 @@ macro(dormick_fetch_client_gui_deps)
   endif()
   find_package(OpenGL REQUIRED)
 
-  # Dear ImGui nema CMake, pa sami nabrojimo fajlove.
+  # Dear ImGui has no CMake, so we list the files ourselves.
   FetchContent_Declare(imgui
     GIT_REPOSITORY https://github.com/ocornut/imgui.git
     GIT_TAG        v1.91.8

@@ -6,13 +6,13 @@
 
 namespace dormick {
 
-// Dormick server. Na jednom portu radi dvije stvari:
-//   GET /      -> web stranica (index.html)
-//   GET /ws    -> WebSocket za desktop (i kasnije web) klijente
-//   GET /health   -> kratak status (za provjeru da li server radi)
+// Dormick server. One port does two things:
+//   GET /      -> web page (index.html)
+//   GET /ws    -> WebSocket for desktop (and later web) clients
+//   GET /health   -> short status (to check whether the server is running)
 //
-// Crow je sakriven iza "pimpl" pokazivaca da testovi i main.cpp ne moraju
-// ukljucivati ogromna Crow zaglavlja.
+// Crow is hidden behind a "pimpl" pointer so the tests and main.cpp do not
+// have to include the huge Crow headers.
 class Server {
  public:
   explicit Server(ServerConfig cfg);
@@ -21,13 +21,13 @@ class Server {
   Server(const Server&) = delete;
   Server& operator=(const Server&) = delete;
 
-  // Pokrece server u pozadini i ceka da proradi. Vraca false ako port nije slobodan.
+  // Starts the server in the background and waits until it is up. Returns false if the port is not free.
   bool start();
-  // Blokira dok server ne stane (za main.cpp).
+  // Blocks until the server stops (for main.cpp).
   void wait();
   void stop();
 
-  // Stvarni port (bitno kad je u konfiguraciji 0).
+  // The real port (matters when the configuration says 0).
   uint16_t port() const;
   std::size_t userCount() const;
 

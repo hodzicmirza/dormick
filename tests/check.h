@@ -1,6 +1,6 @@
-// Minimalni okvir za testove: bez vanjskih biblioteka.
+// A minimal test framework: no external libraries.
 //
-//   TEST(ime) { CHECK(uslov); CHECK_EQ(a, b); }
+//   TEST(name) { CHECK(cond); CHECK_EQ(a, b); }
 //   int main() { return runAllTests(); }
 
 #pragma once
@@ -34,7 +34,7 @@ struct Registrar {
 
 inline int runAllTests() {
   int failedTests = 0;
-  // TEST_FILTER=dio_imena pokrece samo testove ciji naziv sadrzi taj tekst.
+  // TEST_FILTER=part_of_name runs only the tests whose name contains that text.
   const char* filter = std::getenv("TEST_FILTER");
   std::vector<TestCase> selected;
   for (auto& t : registry()) {
@@ -43,18 +43,18 @@ inline int runAllTests() {
   registry() = selected;
   for (auto& t : registry()) {
     int before = failures();
-    std::cout << "[ RADIM ] " << t.name << std::endl;
+    std::cout << "[ RUN   ] " << t.name << std::endl;
     try {
       t.fn();
     } catch (const std::exception& e) {
-      std::cout << "  izuzetak: " << e.what() << std::endl;
+      std::cout << "  exception: " << e.what() << std::endl;
       failures()++;
     }
     bool ok = failures() == before;
-    std::cout << (ok ? "[  OK   ] " : "[ PAO   ] ") << t.name << std::endl;
+    std::cout << (ok ? "[  OK   ] " : "[ FAIL  ] ") << t.name << std::endl;
     if (!ok) failedTests++;
   }
-  std::cout << "\n" << (registry().size() - failedTests) << "/" << registry().size() << " testova proslo."
+  std::cout << "\n" << (registry().size() - failedTests) << "/" << registry().size() << " tests passed."
             << std::endl;
   return failedTests == 0 ? 0 : 1;
 }
@@ -71,7 +71,7 @@ inline int runAllTests() {
 #define CHECK(cond)                                                                  \
   do {                                                                               \
     if (!(cond)) {                                                                   \
-      std::cout << "  " << __FILE__ << ":" << __LINE__ << ": CHECK(" #cond ") nije prosao" \
+      std::cout << "  " << __FILE__ << ":" << __LINE__ << ": CHECK(" #cond ") failed" \
                 << std::endl;                                                        \
       testing::failures()++;                                                         \
     }                                                                                \
@@ -82,17 +82,17 @@ inline int runAllTests() {
     auto _va = (a);                                                                      \
     auto _vb = (b);                                                                      \
     if (!(_va == _vb)) {                                                                 \
-      std::cout << "  " << __FILE__ << ":" << __LINE__ << ": " #a " == " #b " nije prosao (" \
+      std::cout << "  " << __FILE__ << ":" << __LINE__ << ": " #a " == " #b " failed (" \
                 << _va << " != " << _vb << ")" << std::endl;                             \
       testing::failures()++;                                                             \
     }                                                                                    \
   } while (0)
 
-// Za uslove poslije kojih nema smisla nastaviti test.
+// For conditions after which there is no point in continuing the test.
 #define REQUIRE(cond)                                                                 \
   do {                                                                                \
     if (!(cond)) {                                                                    \
-      std::cout << "  " << __FILE__ << ":" << __LINE__ << ": REQUIRE(" #cond ") nije prosao" \
+      std::cout << "  " << __FILE__ << ":" << __LINE__ << ": REQUIRE(" #cond ") failed" \
                 << std::endl;                                                         \
       testing::failures()++;                                                          \
       return;                                                                         \

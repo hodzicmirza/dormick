@@ -7,7 +7,7 @@ struct OpusDecoder;
 
 namespace dormick {
 
-// Opus koder: 48 kHz, mono, okviri od 960 uzoraka (20 ms).
+// Opus encoder: 48 kHz, mono, frames of 960 samples (20 ms).
 class OpusEnc {
  public:
   explicit OpusEnc(int bitrate = 32000);
@@ -16,7 +16,7 @@ class OpusEnc {
   OpusEnc& operator=(const OpusEnc&) = delete;
 
   bool ok() const { return enc_ != nullptr; }
-  // pcm mora imati tacno 960 uzoraka u opsegu -1..1.
+  // pcm must have exactly 960 samples in the range -1..1.
   bool encode(const float* pcm, std::string& out);
   void setBitrate(int bitrate);
 
@@ -32,9 +32,9 @@ class OpusDec {
   OpusDec& operator=(const OpusDec&) = delete;
 
   bool ok() const { return dec_ != nullptr; }
-  // Upisuje 960 uzoraka u out. Vraca false ako paket nije ispravan.
+  // Writes 960 samples into out. Returns false if the packet is not valid.
   bool decode(const std::string& packet, float* out);
-  // Paket je izgubljen: Opus "izmisli" zvuk koji lici na prethodni (PLC).
+  // The packet was lost: Opus "invents" audio that sounds like the previous one (PLC).
   void decodeLost(float* out);
 
  private:

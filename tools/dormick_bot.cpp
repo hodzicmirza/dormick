@@ -1,10 +1,10 @@
-// dormick_bot: konzolni klijent za provjeru servera, bez GUI-ja i zvucne kartice.
+// dormick_bot: console client for checking a server, without a GUI or a sound card.
 //
 //   dormick_bot --server dormick.example.com --name Bot --channel 1 --tone --message "hello"
 //
-// Spoji se, udje u kanal, posalje poruku i (sa --tone) "prica" tako sto
-// salje ton od 440 Hz kodiran Opusom: 2 sekunde ton, 2 sekunde tisina.
-// Ispisuje sve sto dobije od servera i statistiku primljenog zvuka.
+// It connects, joins a channel, sends a message and (with --tone) "speaks" by
+// sending a 440 Hz tone encoded with Opus: 2 seconds of tone, 2 seconds of silence.
+// It prints everything it gets from the server and statistics of the received audio.
 
 #include <atomic>
 #include <chrono>
@@ -99,7 +99,7 @@ int main(int argc, char** argv) {
       break;
     }
 
-    // Ispisi nove linije chata/obavijesti.
+    // Print new chat/notice lines.
     auto lines = core.chatLines();
     for (uint64_t i = printedLines; i < lines.size(); i++) {
       const auto& l = lines[i];
@@ -116,7 +116,7 @@ int main(int argc, char** argv) {
       messageSent = true;
     }
 
-    // Ton: 2 sekunde (100 okvira) zvuk, 2 sekunde tisina.
+    // Tone: 2 seconds (100 frames) of sound, 2 seconds of silence.
     if (tone && core.channel() != 0) {
       frameNo++;
       if ((frameNo / 100) % 2 == 0) {

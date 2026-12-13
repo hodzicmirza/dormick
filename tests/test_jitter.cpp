@@ -1,4 +1,4 @@
-// Testovi jitter buffera.
+// Jitter buffer tests.
 
 #include "check.h"
 #include "jitter_buffer.h"
@@ -8,7 +8,7 @@ using R = JitterBuffer::Result;
 
 static std::string p(int n) { return "paket" + std::to_string(n); }
 
-TEST(ceka_target_paketa_prije_reprodukcije) {
+TEST(waits_for_target_before_playing) {
   JitterBuffer jb(3);
   std::string out;
   jb.push(0, p(0));
@@ -25,7 +25,7 @@ TEST(ceka_target_paketa_prije_reprodukcije) {
   CHECK(jb.pop(out) == R::Empty);
 }
 
-TEST(slaze_pakete_po_redu) {
+TEST(reorders_packets) {
   JitterBuffer jb(3);
   jb.push(2, p(2));
   jb.push(0, p(0));
@@ -37,10 +37,10 @@ TEST(slaze_pakete_po_redu) {
   }
 }
 
-TEST(izgubljen_paket_daje_lost) {
+TEST(lost_packet_reports_lost) {
   JitterBuffer jb(2);
   jb.push(0, p(0));
-  jb.push(2, p(2));  // 1 je izgubljen
+  jb.push(2, p(2));  // 1 is lost
   jb.push(3, p(3));
   std::string out;
   CHECK(jb.pop(out) == R::Packet);
@@ -51,20 +51,20 @@ TEST(izgubljen_paket_daje_lost) {
   CHECK_EQ(jb.stats().lost, 1u);
 }
 
-TEST(zakasnjeli_paket_se_baca) {
+TEST(late_packet_dropped) {
   JitterBuffer jb(1);
   jb.push(0, p(0));
   std::string out;
   CHECK(jb.pop(out) == R::Packet);
   jb.push(2, p(2));
-  CHECK(jb.pop(out) == R::Lost);    // 1 nije stigao
+  CHECK(jb.pop(out) == R::Lost);    // 1 did not arrive
   CHECK(jb.pop(out) == R::Packet);  // 2
-  jb.push(1, p(1));                 // 1 stize prekasno
+  jb.push(1, p(1));                 // 1 arrives too late
   CHECK_EQ(jb.stats().late, 1u);
   CHECK_EQ(jb.size(), 0u);
 }
 
-TEST(duplikat_se_ignorise) {
+TEST(duplicate_ignored) {
   JitterBuffer jb(3);
   jb.push(5, p(5));
   jb.push(5, p(5));
@@ -72,8 +72,8 @@ TEST(duplikat_se_ignorise) {
   CHECK_EQ(jb.stats().duplicate, 1u);
 }
 
-TEST(prelaz_preko_65535) {
-  // seq je 16-bitni: poslije 65535 dolazi 0. Redoslijed mora ostati ispravan.
+TEST(wraps_past_65535) {
+  // seq is 16-bit: after 65535 comes 0. The order must stay correct.
   JitterBuffer jb(3);
   jb.push(65534, p(65534));
   jb.push(65535, p(65535));
@@ -90,10 +90,10 @@ TEST(prelaz_preko_65535) {
   CHECK_EQ(out, p(1));
 }
 
-TEST(prepun_bafer_baca_najstarije) {
+TEST(overfull_buffer_drops_oldest) {
   JitterBuffer jb(3, 10);
   for (int i = 0; i < 11; i++) jb.push(static_cast<uint16_t>(i), p(i));
-  // 11 > 10: ostaju samo 3 najnovija (8, 9, 10).
+  // 11 > 10: only the 3 newest stay (8, 9, 10).
   CHECK_EQ(jb.size(), 3u);
   CHECK_EQ(jb.stats().overflow, 8u);
   std::string out;
@@ -101,25 +101,25 @@ TEST(prepun_bafer_baca_najstarije) {
   CHECK_EQ(out, p(8));
 }
 
-TEST(prazan_bafer_ponovo_puni) {
+TEST(empty_buffer_refills) {
   JitterBuffer jb(2);
   std::string out;
   jb.push(0, p(0));
   jb.push(1, p(1));
   CHECK(jb.pop(out) == R::Packet);
   CHECK(jb.pop(out) == R::Packet);
-  CHECK(jb.pop(out) == R::Empty);  // govornik zastao
+  CHECK(jb.pop(out) == R::Empty);  // the speaker paused
   CHECK(jb.buffering());
   jb.push(2, p(2));
-  CHECK(jb.pop(out) == R::Empty);  // ceka opet 2 paketa
+  CHECK(jb.pop(out) == R::Empty);  // waits for 2 packets again
   jb.push(3, p(3));
   REQUIRE(jb.pop(out) == R::Packet);
   CHECK_EQ(out, p(2));
 }
 
-TEST(nastavak_poslije_duge_tisine) {
-  // Govornik je pricao, pa sutio, pa nastavio. Posto klijent povecava seq
-  // samo za poslane pakete, nema "rupe" i nista se ne broji kao izgubljeno.
+TEST(resumes_after_long_silence) {
+  // The speaker talked, then was silent, then went on. Since the client increases seq
+  // only for packets it sends, there is no "gap" and nothing is counted as lost.
   JitterBuffer jb(2);
   std::string out;
   for (int i = 0; i < 4; i++) jb.push(static_cast<uint16_t>(i), p(i));
@@ -132,8 +132,8 @@ TEST(nastavak_poslije_duge_tisine) {
   CHECK_EQ(jb.stats().lost, 0u);
 }
 
-TEST(velika_rupa_se_preskace) {
-  // Ako je rupa veca od kapaciteta bafera, ne vracamo stotine "Lost" rezultata.
+TEST(large_gap_skipped) {
+  // If the gap is larger than the buffer capacity, we do not return hundreds of "Lost" results.
   JitterBuffer jb(1, 10);
   std::string out;
   jb.push(0, p(0));

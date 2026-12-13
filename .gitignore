@@ -1,10 +1,10 @@
-# Izgradnja
+# Build
 build/
 build-*/
 cmake-build-*/
 out/
 
-# Prevedeni fajlovi
+# Compiled files
 *.o
 *.obj
 *.gch
@@ -16,11 +16,11 @@ out/
 *.a
 *.lib
 
-# Stari kod: izvrsni fajlovi i Node.js zavisnosti
-stari/dormick_cpp/build/
-stari/dormick_web/node_modules/
+# Legacy code: executables and Node.js dependencies
+legacy/dormick_cpp/build/
+legacy/dormick_web/node_modules/
 
-# Editori i sistem
+# Editors and system
 .vscode/
 .idea/
 .cache/

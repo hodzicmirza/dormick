@@ -12,50 +12,50 @@
 
 namespace dormick {
 
-// Fontovi koje main.cpp ucita (svi imaju i ikonice, vidi icons.h).
+// Fonts that main.cpp loads (all of them also have icons, see icons.h).
 struct Fonts {
   ImFont* regular = nullptr;
   ImFont* bold = nullptr;
-  ImFont* small = nullptr;      // statusna traka, sitni natpisi
+  ImFont* small = nullptr;      // status bar, small labels
   ImFont* smallBold = nullptr;
-  ImFont* icons = nullptr;      // vece ikonice na traci sa alatima
-  ImFont* title = nullptr;      // logo u zaglavlju info panela
-  float scale = 1.0f;           // za ekrane sa vecom gustinom piksela
+  ImFont* icons = nullptr;      // larger icons on the toolbar
+  ImFont* title = nullptr;      // logo in the info panel banner
+  float scale = 1.0f;           // for screens with a higher pixel density
 };
 
-// Boje jedne teme. Izgled je "klasicni" (kao stari desktop programi iz
-// 2000-ih): ispupcena dugmad i udubljeni paneli se crtaju sa dvije linije,
-// svijetlom (hi) i tamnom (shadow).
+// Colors of one theme. The look is "classic" (like old desktop programs from
+// the 2000s): raised buttons and sunken panels are drawn with two lines,
+// a light one (hi) and a dark one (shadow).
 struct Palette {
-  ImU32 face, faceDark;        // pozadina prozora i traka
-  ImU32 well, wellAlt;         // bijeli paneli (stablo, log) i info panel
-  ImU32 hi, shadow, border;    // ivice za 3D efekat
+  ImU32 face, faceDark;        // window and bar background
+  ImU32 well, wellAlt;         // white panels (tree, log) and the info panel
+  ImU32 hi, shadow, border;    // borders for the 3D effect
   ImU32 text, dim, treeLine;
-  ImU32 accent, accentHover, accentText;  // oznacen red, glavna dugmad
+  ImU32 accent, accentHover, accentText;  // selected row, main buttons
   ImU32 hover;
-  ImU32 banner1, banner2;      // prelaz boja u zaglavlju info panela
+  ImU32 banner1, banner2;      // color gradient in the info panel banner
   ImU32 green, red, yellow, info;
 };
 
-// Cijeli prozor klijenta. Crta se iznova svaki frame (Dear ImGui je
-// "immediate mode": nema objekata za dugmad, samo funkcije koje crtaju).
+// The whole client window. It is drawn again every frame (Dear ImGui is
+// "immediate mode": there are no objects for buttons, only functions that draw).
 class App {
  public:
   App();
   ~App();
 
-  void init(const Fonts& fonts);  // ucita postavke i pokrene zvuk
-  void frame();                   // nacrtaj jedan frame
-  void shutdown();                // sacuvaj postavke, ugasi zvuk i mrezu
+  void init(const Fonts& fonts);  // loads the settings and starts the audio
+  void frame();                   // draw one frame
+  void shutdown();                // save the settings, stop the audio and the network
 
   bool wantsQuit() const { return quit_; }
   void applyTheme();
 
  private:
-  // Sta je oznaceno u stablu; info panel desno prikazuje detalje o tome.
+  // What is selected in the tree; the info panel on the right shows its details.
   enum class Sel { Server, Channel, User };
 
-  // Dijelovi glavnog prozora, odozgo prema dolje
+  // Parts of the main window, from top to bottom
   void drawMenuBar(const Snapshot& s);
   void drawToolbar(const Snapshot& s);
   void drawTree(const Snapshot& s);
@@ -66,14 +66,14 @@ class App {
   void drawLog(const Snapshot& s);
   void drawStatusBar(const Snapshot& s);
 
-  // Prozori
+  // Windows
   void drawConnectWindow(const Snapshot& s);
   void drawPasswordPopup();
   void drawSettingsWindow();
   void drawStatsWindow(const Snapshot& s);
   void drawAboutWindow();
 
-  // Pomocne za crtanje
+  // Drawing helpers
   float px(float v) const { return v * fonts_.scale; }
   void bevel(ImDrawList* dl, ImVec2 a, ImVec2 b, bool raised) const;
   bool toolButton(const char* id, const char* icon, const char* tooltip, ImU32 color, bool pressed = false,
@@ -87,7 +87,7 @@ class App {
   const proto::ChannelInfo* findChannel(const Snapshot& s, int id) const;
   const proto::UserInfo* findUser(const Snapshot& s, uint16_t id, int* channelOut = nullptr) const;
 
-  // Akcije
+  // Actions
   void doConnect();
   void requestJoin(const proto::ChannelInfo& ch);
   void toggleMute();
@@ -113,8 +113,8 @@ class App {
   bool focusChat_ = false;
 
   Sel sel_ = Sel::Server;
-  int selId_ = 0;  // ID kanala ili korisnika, zavisno od sel_
-  bool treeMore_ = false;  // ima li jos kanala ispod (za vertikalnu liniju stabla)
+  int selId_ = 0;  // channel or user ID, depending on sel_
+  bool treeMore_ = false;  // are there more channels below (for the vertical tree line)
 
   std::vector<ChatLine> chatCache_;
   uint64_t chatVersion_ = ~0ull;

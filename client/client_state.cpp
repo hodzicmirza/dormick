@@ -57,8 +57,8 @@ std::string normalizeServerUrl(const std::string& input) {
   if (path.empty() || path == "/") path = "/ws";
 
   if (scheme.empty()) {
-    // Bez sheme: lokalne adrese i adrese sa portom su obicni ws://,
-    // a domene (npr. preko Cloudflare tunela) su sifrovane wss://.
+    // No scheme: local addresses and addresses with a port are plain ws://,
+    // and domains (e.g. through a Cloudflare Tunnel) are encrypted wss://.
     bool hasPort = host.find(':') != std::string::npos;
     bool local = startsWith(host, "localhost") || startsWith(host, "127.") ||
                  startsWith(host, "192.168.") || startsWith(host, "10.");
@@ -174,7 +174,7 @@ void ClientCore::tick() {
     if (snap_.state != ConnState::Connected) return;
     if (now - lastPing_ < std::chrono::seconds(2)) return;
     lastPing_ = now;
-    // Serveru javimo i prosli izmjereni ping, da ga moze pokazati ostalima.
+    // We also tell the server the last measured ping, so it can show it to the others.
     if (snap_.pingMs >= 0) lastRtt = static_cast<uint16_t>(std::min(snap_.pingMs, 60000));
   }
   uint32_t token = static_cast<uint32_t>(
@@ -218,7 +218,7 @@ void ClientCore::addLineLocked(const std::string& who, const std::string& text, 
   chatVersion_++;
 }
 
-// ------------------------------------------------------ mrezni dogadjaji --
+// ------------------------------------------------------- network events --
 
 void ClientCore::handleOpen() {
   std::string name;
@@ -250,7 +250,7 @@ void ClientCore::handleMessage(const std::string& data, bool binary) {
   proto::Type type;
   if (!binary || !proto::peekType(data, type)) return;
 
-  // Zvuk ide direktno mikseru, bez zakljucavanja stanja.
+  // Audio goes straight to the mixer, without locking the state.
   if (type == proto::Type::AudioOut) {
     proto::AudioOut m;
     if (proto::decode(data, m) && onAudio) onAudio(m);
@@ -286,7 +286,7 @@ void ClientCore::handleMessage(const std::string& data, bool binary) {
         if (!proto::decode(data, m)) return;
         snap_.channels = std::move(m.channels);
         snap_.lobby = std::move(m.lobby);
-        // Iz liste saznajemo u kojem smo kanalu i ko je jos tu.
+        // From the list we learn which channel we are in and who else is there.
         int myChannel = 0;
         for (const auto& ch : snap_.channels) {
           for (const auto& u : ch.users) {

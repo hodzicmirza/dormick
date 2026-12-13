@@ -1,0 +1,233 @@
+# Desktop client
+
+The client looks like the classic voice chat programs of the 2000s (menu,
+toolbar, channel tree), but in light red colors. This document explains
+every part of the window.
+
+![Light red theme](images/light.png)
+
+## Connecting
+
+![Connect window](images/connect.png)
+
+On start the **Connect to server** window opens. Later you can open it from
+*Connection -> Connect...* or with the plug button on the toolbar.
+
+1. Download the app from the [Releases](https://github.com/hodzicmirza/dormick/releases/latest)
+   page (or with the "Download" button on the server's web page), unpack it
+   and run `dormick` (Windows: `dormick.exe`, macOS: `dormick.app`). The app
+   is not signed: on Windows click *More info -> Run anyway*, on macOS the
+   first time right-click -> *Open*. On Linux first run
+   `sudo apt install libopus0 libportaudio2 libgl1`.
+2. In **Server address** type the address, for example `dormick.example.com`.
+3. In **Nickname** type a nickname (1-24 characters; letters like č ć š đ ž
+   are fine).
+4. Click **Connect** or press Enter.
+
+When you connect, the window closes by itself. If the connection drops, it
+opens again by itself.
+
+How the client turns the typed address into a URL:
+
+| You type | The client connects to |
+|---|---|
+| `dormick.example.com` | `wss://dormick.example.com/ws` (encrypted) |
+| `localhost:3000` | `ws://localhost:3000/ws` |
+| `192.168.1.10:3000` | `ws://192.168.1.10:3000/ws` |
+| `https://...` / `http://...` | the same, but with `wss://` / `ws://` |
+| `ws://...` or `wss://...` | exactly that |
+
+The rule: a domain without a port means an encrypted connection (through
+Cloudflare), and a local address or an address with a port means a plain one.
+
+## Main window
+
+```
++------------------------------------------------------------------------+
+| Connection  Self  Settings  Help                                       |  menu
+| [plug][x] | [mic][headset][leave] | [settings][stats] | [theme][i] (o) |  toolbar
++-------------------------------+----------------------------------------+
+| Dormick (8 online)            | dormick                        Dormick |
+|  +- General (6/20)            | voice chat           ws://.../ws       |
+|  |   +- (o) Ana        1 ms   |----------------------------------------|
+|  |   +- (o) Lejla      0 ms   | General  voice channel                 |
+|  |   +- (o) Mirza (you) [m]   | Users:      6 / 20                     |
+|  +- Gaming (1/10)             | Password:   no                         |
+|  +- Meeting (0/5)  (lock)     | [Leave channel]                        |
+|  +- Not in a channel (1)      |                                        |
++-------------------------------+----------------------------------------+
+| [16:44] Selma joined the channel                                       |  log and chat
+| [16:44] Selma: Hi everyone, can you hear me?                           |
+| [Message to General (Enter to send)                      ] [Send]      |
++------------------------------------------------------------------------+
+| Connected to Dormick as Mirza | Channel: General | Ping: 1 ms | Mic on |  status bar
++------------------------------------------------------------------------+
+```
+
+### Menu
+
+| Menu | Items |
+|---|---|
+| Connection | Connect..., Disconnect, Quit |
+| Self | Mute microphone (F9), Deafen (F10), Leave channel |
+| Settings | Voice & audio..., Theme (Light red / Dark) |
+| Help | Voice statistics, About Dormick |
+
+### Toolbar
+
+Icons only. Hovering an icon shows a description. A button that is turned on
+(for example a muted microphone) stays pressed in.
+
+| Icon | What it does |
+|---|---|
+| plug | open the connect window |
+| arrow out of a door | disconnect |
+| microphone | mute / unmute the microphone (F9); when muted the icon is red and crossed out |
+| headphones | deafen / undeafen (F10) |
+| phone with a line | leave the channel |
+| gear | audio settings |
+| chart | voice statistics |
+| moon / sun | dark / light red theme |
+| "i" in a circle | about |
+
+On the far right is a light: green while your voice is really going to the
+server ("Transmitting"), otherwise gray ("Voice ready", "Not in a channel",
+"Offline").
+
+When you deafen, your voice is not sent either, and the server stops sending
+you the audio of others (saves bandwidth).
+
+### Left: the channel and user tree
+
+- At the top is the server, below it the channels, and below each channel the
+  users in it. At the bottom is the **Not in a channel** group: connected
+  users who are in no channel (they hear nobody and nobody hears them).
+- **One click** selects an item (red background), and details show on the
+  right.
+- **Double-click a channel** = join it. Right-click gives a menu (Join
+  channel / Leave channel).
+- The channel you are in is bold, with a red speaker icon. A lock icon means
+  the channel has a password; joining opens a password window.
+- `(6/20)` is the number of users and the most allowed.
+- For each user: a light, the name and the **ping** on the right. The ping is
+  green under 80 ms, yellow up to 160 ms, and red above that. `- ms` means
+  the ping has not been measured yet (the first few seconds after
+  connecting).
+- **A green light** means that person is speaking right now. A red light and
+  a red crossed-out microphone icon: they muted their microphone. Red
+  crossed-out headphones: they are deafened.
+- Hovering a user shows the name, ping and state. Right-clicking yourself
+  gives a menu with mute, deafen and leave channel.
+
+The client measures its own ping (every 2 s) and gets the ping of the others
+from the server every 3 s. Details are in `docs/protocol.md` (the `Ping` and
+`Pings` messages).
+
+### Right: details
+
+At the top is a red banner with the logo, the server name and the address.
+Below it are details about whatever is selected in the tree:
+
+| Selected | What you see |
+|---|---|
+| server | address, number of users and channels, protocol version, your name, your ping, your channel |
+| channel | number of users, whether it has a password, who is inside, a **Join channel** or **Leave channel** button |
+| user | ID, channel, ping, microphone, speakers, whether they are speaking now; for yourself also Mute / Deafen buttons |
+
+### Bottom: log and chat
+
+The log shows system messages (green: connecting, who joined or left) and
+errors (red), and between them chat messages from your channel, each with a
+time. A message is shown only once the server confirms it, so what you see is
+what the others saw.
+
+The message field is below the log. Enter or the **Send** button sends the
+message to everyone in your channel. While you are not in a channel, the
+field is gray.
+
+### Status bar
+
+Connection state and your name, the channel you are in, the ping (in color)
+and the microphone state (`Mic on`, `Mic muted`, `Deafened` or
+`Audio problem`). When it says "Audio problem", hover that field for details.
+
+## Settings
+
+*Settings -> Voice & audio...* or the gear on the toolbar.
+
+![Dark theme](images/dark.png)
+
+### Voice & Audio
+
+| Setting | Description |
+|---|---|
+| Input device / Output device | choice of microphone and speakers; "System default" follows the system |
+| Voice activation level | microphone level meter and the threshold for sending (default -45 dB) |
+| Microphone gain | 0-4x, for quiet microphones |
+| Output volume | 0-2x, volume of everyone who speaks |
+| Restart audio | restart the audio (for example after plugging in headphones) |
+
+How to set the threshold: speak normally and watch the bar. The bar is yellow
+while the sound is below the threshold (not sent) and green when it is above
+(sent). The vertical tick is the threshold. Put it a little to the right of
+the level when you are silent (noise, a fan) and to the left of the level
+when you speak. If others do not hear the start of your sentences, move the
+threshold left. If they hear your keyboard, move it right.
+
+### Appearance
+
+Light red or Dark theme, and the list of shortcuts.
+
+## Channel password
+
+![Password window](images/password.png)
+
+Double-clicking a channel with a lock (or the **Join channel** button) opens
+a password window. A wrong password gives the message "Wrong password" in the
+log.
+
+## Voice statistics
+
+*Help -> Voice statistics* or the chart icon. It shows the number of packets
+sent, your ping and, for everyone who spoke: ping, received, played, lost and
+late packets, the number of underruns and how many packets are waiting in the
+jitter buffer right now. The explanation is in `docs/audio.md`.
+
+## Where settings are stored
+
+A plain text file, which you can also edit by hand:
+
+| System | Path |
+|---|---|
+| Linux | `~/.config/dormick/settings.txt` |
+| Windows | `%APPDATA%\dormick\settings.txt` |
+| macOS | `~/Library/Application Support/dormick/settings.txt` |
+
+```
+server=dormick.example.com
+name=Mirza
+input_device=
+output_device=
+vad_threshold=-45
+mic_gain=1
+volume=1
+theme=0
+mic_muted=0
+deafened=0
+```
+
+`theme=0` is light red, `theme=1` is dark.
+
+## Problems
+
+| Message or problem | Fix |
+|---|---|
+| "Invalid name" | 1-24 characters, no spaces at the start or end |
+| "That name is already taken" | someone else is connected with that name (case does not matter) |
+| "This client version is not supported" | the server and the client speak different protocol versions; update both |
+| "Connection lost: ..." | the server is not running, the address is wrong, or there is no internet |
+| Nobody hears me | Are you in a channel? Is the microphone on? Does the "Transmitting" light turn on when you speak? If not, lower the threshold in the settings. |
+| I hear nobody | Are you deafened? Is Output volume above 0? Is the right output device selected? |
+| The status bar says "Audio problem" | hover that field; the device is busy or missing, pick another one and click "Restart audio" |
+| macOS: the microphone gives silence | System Settings -> Privacy -> Microphone -> allow Dormick |
+| Linux: many "jack server is not running" messages in the terminal | harmless: PortAudio checks every sound system on start |

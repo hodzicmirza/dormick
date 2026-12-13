@@ -14,26 +14,26 @@
 
 namespace dormick {
 
-// Prima Opus pakete od vise govornika i od njih pravi jedan izlazni zvuk.
+// Takes Opus packets from several speakers and makes one output sound from them.
 //
-//   mrezna nit:  push(posiljalac, seq, opus)  -> jitter buffer tog govornika
-//   zvucna nit:  mix(izlaz, broj_uzoraka)     -> dekodiraj + saberi + ogranici
+//   network thread:  push(sender, seq, opus)  -> that speaker's jitter buffer
+//   audio thread:    mix(out, sample_count)   -> decode + sum + clamp
 //
-// Svaki govornik ima svoj jitter buffer i svoj Opus dekoder (dekoder pamti
-// stanje izmedju paketa, pa se ne smije dijeliti izmedju govornika).
+// Each speaker has its own jitter buffer and its own Opus decoder (a decoder
+// keeps state between packets, so it must not be shared between speakers).
 class VoiceMixer {
  public:
   explicit VoiceMixer(std::size_t jitterTarget = 3);
 
   void push(uint16_t sender, uint16_t seq, std::string opus);
-  // Upisuje "frames" uzoraka (bilo koji broj) u out.
+  // Writes "frames" samples (any number) into out.
   void mix(float* out, std::size_t frames);
 
-  // Izbaci govornike koji vise nisu u mom kanalu.
+  // Remove speakers who are no longer in my channel.
   void keepOnly(const std::vector<uint16_t>& senders);
   void clear();
 
-  // Ko je pricao u zadnjih ~300 ms (za oznaku u GUI-ju).
+  // Who spoke in the last ~300 ms (for the indicator in the GUI).
   std::vector<uint16_t> talking() const;
 
   void setVolume(float v) { volume_.store(v); }
@@ -52,7 +52,7 @@ class VoiceMixer {
     JitterBuffer jitter;
     OpusDec decoder;
     float pcm[960] = {};
-    std::size_t pcmPos = 960;  // 960 = nema dekodiranog zvuka na cekanju
+    std::size_t pcmPos = 960;  // 960 = no decoded audio waiting
     int lostInRow = 0;
     std::chrono::steady_clock::time_point lastVoice{};
   };
@@ -63,7 +63,7 @@ class VoiceMixer {
   std::atomic<float> volume_{1.0f};
 };
 
-// Glasnoca okvira u decibelima (0 dB = maksimum, tisina oko -90 dB).
+// Loudness of a frame in decibels (0 dB = maximum, silence around -90 dB).
 float levelDb(const float* pcm, std::size_t n);
 
 }  // namespace dormick
