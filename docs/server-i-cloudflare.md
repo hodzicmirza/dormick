@@ -38,7 +38,24 @@ Zato ne treba nikakav otvoren port na ruteru, a ISP-ova blokada
 prosljeđivanja portova ne smeta. Dormick server sluša samo na `127.0.0.1`, pa
 ga niko iz mreže ne može kontaktirati direktno, mimo tunela.
 
-## 1. Izgradnja servera na Debianu
+## 1. Server: gotov ili izgrađen
+
+### 1a. Najlakše: gotov server iz Releasea
+
+Linux paket sa stranice Releases sadrži `dormick_server` (bez ikakvih
+dodatnih biblioteka), `channels.txt`, `dormick.service` i web stranicu:
+
+```bash
+curl -LO https://github.com/hodzicmirza/dormick/releases/latest/download/dormick-linux-x86_64.tar.gz
+tar xzf dormick-linux-x86_64.tar.gz
+cd dormick-linux-x86_64
+./dormick_server --help
+```
+
+Zatim pređi na korak 2. Fajlovi su isti, samo bez `build/` i `deploy/`
+ispred imena (npr. `sudo cp dormick_server channels.txt /opt/dormick/`).
+
+### 1b. Ili izgradnja iz izvornog koda
 
 ```bash
 sudo apt update

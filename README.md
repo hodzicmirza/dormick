@@ -38,6 +38,21 @@ into the **protocol that carries the voice**.
 |---|---|
 | ![Connect](docs/slike/connect.png) | ![Password](docs/slike/password.png) |
 
+## Download
+
+Ready-made apps, no build needed (always the latest version):
+
+| System | Download |
+|---|---|
+| Windows 10/11 (64-bit) | [dormick-windows-x64.zip](https://github.com/hodzicmirza/dormick/releases/latest/download/dormick-windows-x64.zip) |
+| macOS (Apple Silicon) | [dormick-macos-arm64.zip](https://github.com/hodzicmirza/dormick/releases/latest/download/dormick-macos-arm64.zip) |
+| Linux x86_64 (app + server) | [dormick-linux-x86_64.tar.gz](https://github.com/hodzicmirza/dormick/releases/latest/download/dormick-linux-x86_64.tar.gz) |
+
+All files and notes are on the [Releases page](https://github.com/hodzicmirza/dormick/releases/latest). The apps are not
+signed: on Windows click *More info -> Run anyway*, on macOS right-click the
+app and choose *Open* the first time. On Linux install
+`libopus0 libportaudio2 libgl1` first.
+
 ## How it works
 
 ```
@@ -95,8 +110,8 @@ cd build && ctest --output-on-failure
 
 Windows (Visual Studio 2022) and macOS builds are described in
 [docs/izgradnja.md](docs/izgradnja.md). Every push is built and tested on
-Linux, Windows and macOS by GitHub Actions, and the built apps can be
-downloaded from the *Actions* tab.
+Linux, Windows and macOS by GitHub Actions. Pushing a tag like `v0.5.0`
+also creates a GitHub Release with the packages.
 
 ## Hosting behind a Cloudflare Tunnel
 
@@ -189,6 +204,14 @@ Svaki klijent svake 2 sekunde mjeri svoj ping porukama `Ping`/`Pong` i u
 sljedećem `Ping` javi serveru zadnju izmjerenu vrijednost. Server svake 3
 sekunde svima pošalje poruku `Pings` sa parovima `(ID korisnika, ms)`. Svoj
 ping klijent prikazuje iz svog mjerenja, a ping ostalih iz poruke `Pings`.
+
+### Preuzimanje
+
+Gotove aplikacije, bez izgradnje (uvijek zadnja verzija):
+[Windows](https://github.com/hodzicmirza/dormick/releases/latest/download/dormick-windows-x64.zip),
+[macOS](https://github.com/hodzicmirza/dormick/releases/latest/download/dormick-macos-arm64.zip),
+[Linux](https://github.com/hodzicmirza/dormick/releases/latest/download/dormick-linux-x86_64.tar.gz) (u Linux paketu je i server),
+ili sve na stranici [Releases](https://github.com/hodzicmirza/dormick/releases/latest).
 
 ### Brzi početak
 
