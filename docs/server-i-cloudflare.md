@@ -195,7 +195,7 @@ Sa bilo kojeg drugog računara (ili telefona preko mobilnih podataka):
 | `502 Bad Gateway` od Cloudflare-a | `dormick_server` ne radi ili ne sluša na portu iz `config.yml`. `systemctl status dormick`. |
 | Veza pukne nakon tačno ~100 s | Stara verzija klijenta bez WebSocket pinga. Nova šalje ping svakih 20 s. |
 | Server se ne pokreće: "port zauzet" | Nešto drugo već sluša na 3000 (npr. stari Node.js server iz `stari/`). `sudo ss -ltnp \| grep 3000`. |
-| Glas isjeckan | Ikonica statistike u gornjoj traci: ako raste "Underruns", mreža je nestabilna (Wi-Fi, upload kod kuće). Upload servera mora podnijeti ~60 kbit/s × broj slušalaca po govorniku. |
+| Glas isjeckan | Help -> Voice statistics: ako raste "Underruns", mreža je nestabilna (Wi-Fi, upload kod kuće). Upload servera mora podnijeti ~60 kbit/s × broj slušalaca po govorniku. |
 | "That name is already taken", a niko nije spojen | Klijent je ostao bez interneta bez urednog odjavljivanja, pa server još čeka. Nakon 30 s bez pinga server ga sam izbaci (`--timeout`). |
 
 ## 5. Alternative (ako jednog dana zatreba UDP)
