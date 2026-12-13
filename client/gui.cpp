@@ -1302,7 +1302,7 @@ void App::drawAboutWindow() {
   ImGui::PushFont(fonts_.title);
   ImGui::TextColored(f4(pal_.accent), "dormick");
   ImGui::PopFont();
-  ImGui::TextColored(f4(pal_.dim), "Version 0.4, protocol %d", proto::kVersion);
+  ImGui::TextColored(f4(pal_.dim), "Version 0.5, protocol %d", proto::kVersion);
   ImGui::Dummy(ImVec2(0, px(4)));
   ImGui::TextWrapped("A small voice chat with channels. Audio is sent as Opus (48 kHz, 20 ms frames) "
                      "over a WebSocket, so it works through a Cloudflare Tunnel.");

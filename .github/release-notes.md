@@ -1,3 +1,18 @@
+## What's new in 0.5
+
+- The app connects to the official server **dormick.hodzicmirza.com** by default
+  (the address is already filled in; you can still type your own).
+- The server shows its own error messages in the app, e.g. "Too many
+  connections from your address".
+- Server security:
+  - at most 5 connections per address (`--max-per-ip`), with the real address
+    taken from Cloudflare;
+  - connections that do not log in within 10 s are closed;
+  - 5 wrong channel passwords close the connection;
+  - security headers on the web page;
+  - a stricter systemd sandbox (system call filter, memory and task limits).
+- Everything (app, docs, code) is in English.
+
 ## Download
 
 | System | File |
