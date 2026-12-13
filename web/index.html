@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="bs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dormick</title>
+<style>
+  body {
+    margin: 0;
+    background: #008080;
+    font-family: "DejaVu Sans Mono", Consolas, "Courier New", monospace;
+    font-size: 15px;
+    color: #000;
+  }
+  .prozor {
+    max-width: 640px;
+    margin: 48px auto;
+    background: #c0c0c0;
+    border: 2px solid;
+    border-color: #fff #404040 #404040 #fff;
+  }
+  .naslov {
+    background: #000080;
+    color: #fff;
+    padding: 4px 8px;
+    font-weight: bold;
+  }
+  .sadrzaj { padding: 16px; }
+  .polje {
+    background: #fff;
+    border: 2px solid;
+    border-color: #404040 #fff #fff #404040;
+    padding: 8px;
+    margin: 8px 0 16px;
+  }
+  code { background: #e0e0e0; padding: 0 3px; }
+  #status { font-weight: bold; }
+  a { color: #000080; }
+  .dugme {
+    display: inline-block;
+    background: #c0c0c0;
+    border: 2px solid;
+    border-color: #fff #404040 #404040 #fff;
+    padding: 4px 14px;
+    color: #000;
+    text-decoration: none;
+  }
+</style>
+</head>
+<body>
+<div class="prozor">
+  <div class="naslov">Dormick - glasovni chat</div>
+  <div class="sadrzaj">
+    <p>Ovo je Dormick server. Za razgovor treba desktop klijent (Linux, Windows, macOS).</p>
+
+    <div class="polje">
+      Status servera: <span id="status">provjeravam...</span><br>
+      Adresa za klijent: <code id="adresa"></code>
+    </div>
+
+    <p>Kako se spojiti:</p>
+    <ol>
+      <li>Preuzmi klijent za svoj sistem.</li>
+      <li>U polje <b>Server</b> upisi adresu iznad.</li>
+      <li>Upisi ime i klikni <b>Spoji se</b>, pa dupli klik na kanal.</li>
+    </ol>
+
+    <p><a class="dugme" href="https://github.com/hodzicmirza/dormick/releases">Preuzmi klijent</a></p>
+  </div>
+</div>
+<script>
+  // Adresa koju korisnik upisuje u klijent je ista kao adresa ove stranice.
+  document.getElementById("adresa").textContent = location.host;
+  fetch("/zdravlje")
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      document.getElementById("status").textContent =
+        "radi (" + d.korisnika + " korisnika, " + d.kanala + " kanala)";
+    })
+    .catch(function () {
+      document.getElementById("status").textContent = "ne odgovara";
+    });
+</script>
+</body>
+</html>

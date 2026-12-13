@@ -1,0 +1,82 @@
+name: Izgradnja i testovi
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Biblioteke
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build pkg-config libssl-dev libopus-dev portaudio19-dev \
+            libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl-dev
+      - name: Konfiguracija
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - name: Izgradnja
+        run: cmake --build build
+      - name: Testovi
+        run: ctest --test-dir build --output-on-failure
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dormick-linux
+          path: |
+            build/dormick
+            build/dormick_server
+            build/dormick_bot
+
+  linux-sanitizeri:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Biblioteke
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build pkg-config libssl-dev libopus-dev
+      - name: AddressSanitizer + UBSan
+        run: |
+          cmake -S . -B build-asan -G Ninja -DDORMICK_BUILD_CLIENT=OFF -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+          cmake --build build-asan
+          ctest --test-dir build-asan --output-on-failure
+
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Konfiguracija
+        run: cmake -S . -B build
+      - name: Izgradnja
+        run: cmake --build build --config Release --parallel
+      - name: Testovi
+        run: ctest --test-dir build -C Release --output-on-failure
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dormick-windows
+          path: |
+            build/Release/dormick.exe
+            build/Release/dormick_bot.exe
+
+  macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Alati
+        run: brew install ninja
+      - name: Konfiguracija
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - name: Izgradnja
+        run: cmake --build build
+      - name: Testovi
+        run: ctest --test-dir build --output-on-failure
+      - name: Pakovanje
+        run: cd build && zip -r dormick-macos.zip dormick.app dormick_bot
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dormick-macos
+          path: build/dormick-macos.zip

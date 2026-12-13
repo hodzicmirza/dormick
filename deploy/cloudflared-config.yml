@@ -1,0 +1,21 @@
+# Primjer konfiguracije Cloudflare tunela za Dormick.
+# Fajl ide u /etc/cloudflared/config.yml (ili ~/.cloudflared/config.yml).
+#
+# Zamijeni:
+#   TUNEL_ID               ID tunela (cloudflared tunnel list)
+#   dormick.tvojadomena.com svoju poddomenu
+#
+# Cijela poddomena ide na jedan lokalni port. Dormick server na tom portu
+# sam razlikuje:
+#   https://dormick.tvojadomena.com/         -> web stranica
+#   wss://dormick.tvojadomena.com/ws         -> WebSocket za klijente
+#   https://dormick.tvojadomena.com/zdravlje -> status servera
+
+tunnel: TUNEL_ID
+credentials-file: /etc/cloudflared/TUNEL_ID.json
+
+ingress:
+  - hostname: dormick.tvojadomena.com
+    service: http://127.0.0.1:3000
+    # WebSocket ne treba nikakvu posebnu opciju: cloudflared ga sam prepozna.
+  - service: http_status:404
