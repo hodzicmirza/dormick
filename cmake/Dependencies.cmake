@@ -16,6 +16,7 @@ set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 # Za provjeru na Linuxu: ignorisi sistemske biblioteke i sve izgradi iz
 # izvora, isto kao na Windowsu i macOS-u.
 option(DORMICK_FORCE_FETCH "Ne koristi sistemske Opus/PortAudio/GLFW" OFF)
+option(DORMICK_USE_MBEDTLS "mbedTLS umjesto OpenSSL-a i na Linuxu (za provjeru)" OFF)
 
 # ---------------------------------------------------------------------------
 # Server: Crow (HTTP + WebSocket) i standalone Asio. Oba su header-only.
@@ -88,8 +89,9 @@ macro(dormick_fetch_client_net_deps)
   set(USE_TLS ON CACHE BOOL "" FORCE)
   set(USE_ZLIB OFF CACHE BOOL "" FORCE)
   set(IXWEBSOCKET_INSTALL OFF CACHE BOOL "" FORCE)
-  if(WIN32)
+  if(WIN32 OR DORMICK_USE_MBEDTLS)
     # Na Windowsu koristimo mbedTLS koji CMake sam skine (nema OpenSSL-a).
+    # DORMICK_USE_MBEDTLS=ON sluzi da se ovo provjeri i na Linuxu.
     set(USE_MBED_TLS ON CACHE BOOL "" FORCE)
     dormick_fetch_mbedtls()
   elseif(NOT APPLE)
@@ -100,6 +102,10 @@ macro(dormick_fetch_client_net_deps)
     GIT_TAG        v11.4.6
     GIT_SHALLOW    TRUE)
   FetchContent_MakeAvailable(ixwebsocket)
+  if(WIN32 OR DORMICK_USE_MBEDTLS)
+    # IXWebSocket ovo postavlja samo kad sam trazi mbedTLS; mi smo ga vec dali.
+    target_compile_definitions(ixwebsocket PRIVATE IXWEBSOCKET_USE_MBED_TLS_MIN_VERSION_3)
+  endif()
   # IXWebSocket ima upozorenja koja nisu nasa briga.
   if(NOT MSVC)
     target_compile_options(ixwebsocket PRIVATE -w)
@@ -137,7 +143,7 @@ macro(dormick_fetch_mbedtls)
   set(MBEDTLS_FATAL_WARNINGS OFF CACHE BOOL "" FORCE)
   FetchContent_Declare(mbedtls
     GIT_REPOSITORY https://github.com/Mbed-TLS/mbedtls.git
-    GIT_TAG        v2.28.9
+    GIT_TAG        v3.6.2       # IXWebSocket 11.4.6 trazi mbedTLS 3.6 (LTS)
     GIT_SHALLOW    TRUE)
   FetchContent_MakeAvailable(mbedtls)
   # IXWebSocket trazi mbedTLS preko find_package/find_path; ovdje mu kazemo gdje je.

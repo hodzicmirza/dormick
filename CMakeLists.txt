@@ -70,6 +70,9 @@ if(DORMICK_BUILD_CLIENT OR DORMICK_BUILD_TESTS)
   )
   target_include_directories(dormick_client_core PUBLIC client)
   target_link_libraries(dormick_client_core PUBLIC dormick_common ixwebsocket dormick_opus)
+  if(DORMICK_USE_MBEDTLS AND NOT WIN32 AND NOT APPLE)
+    target_compile_definitions(dormick_client_core PRIVATE DORMICK_CA_FILE="/etc/ssl/certs/ca-certificates.crt")
+  endif()
 
   # Konzolni bot za provjeru servera (bez GUI-ja i zvucne kartice).
   add_executable(dormick_bot tools/dormick_bot.cpp)

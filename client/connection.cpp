@@ -27,7 +27,11 @@ void Connection::open(const std::string& url) {
   ws_->setHandshakeTimeout(10);
 
   ix::SocketTLSOptions tls;
+#ifdef DORMICK_CA_FILE
+  tls.caFile = DORMICK_CA_FILE;  // mbedTLS na Linuxu ne zna sam naci sistemske certifikate
+#else
   tls.caFile = "SYSTEM";  // provjeri certifikat preko sistemskih CA certifikata
+#endif
   ws_->setTLSOptions(tls);
 
   ws_->setOnMessageCallback([this](const ix::WebSocketMessagePtr& msg) {
