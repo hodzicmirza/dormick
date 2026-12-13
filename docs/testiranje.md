@@ -18,12 +18,13 @@ Testovi ne trebaju zvučnu karticu ni ekran, pa rade i na serveru i u
 GitHub Actions. Okvir za testove je mali i napisan u projektu
 (`tests/check.h`): `TEST(ime)`, `CHECK(uslov)`, `CHECK_EQ(a, b)`, `REQUIRE(uslov)`.
 
-## Šta se testira (61 test)
+## Šta se testira (63 testa)
 
-### `test_protocol`: protokol (12)
+### `test_protocol`: protokol (13)
 
 - Svaka poruka "tam i nazad": kodiranje pa dekodiranje daje isti sadržaj.
-- Brojevi su zaista big-endian (`Ping(0x01020304)` daje bajtove `01 02 03 04`).
+- Brojevi su zaista big-endian (`Ping(0x01020304, 0x0A0B)` daje bajtove `01 02 03 04 0A 0B`).
+- `Pings` tam i nazad, prazna lista, skraćena lista, `Ping` bez izmjerenog pinga (`0xFFFF`).
 - `State` sa više kanala, korisnika i slovima č, ć, đ.
 - Svako moguće skraćenje poruke je odbijeno.
 - Višak bajtova na kraju je odbijen.
@@ -55,7 +56,7 @@ nakon duge tišine bez lažnih gubitaka, preskakanje velike rupe.
 Ispravan fajl kanala, 8 vrsta neispravnih fajlova (sa brojem linije u
 poruci o grešci), argumenti komandne linije.
 
-### `test_integration`: pravi server + pravi klijenti (25)
+### `test_integration`: pravi server + pravi klijenti (26)
 
 Svaki test pokrene pravi server na slučajnom slobodnom portu i spaja prave
 klijente (`ClientCore`, isti kod kao u GUI-ju) preko pravog WebSocket-a.
@@ -71,7 +72,7 @@ klijente (`ClientCore`, isti kod kao u GUI-ju) preko pravog WebSocket-a.
 | `chat_bez_kanala_se_ne_salje` | |
 | `zvuk_ide_samo_drugima_u_istom_kanalu` | ID pošiljaoca upisuje server, seq i podaci nepromijenjeni, pošiljalac ne dobija svoj glas |
 | `zvuk_bez_kanala_se_ne_salje` | |
-| `ugaseni_zvucnici_ne_dobijaju_zvuk` | i ostali vide zastavicu `[Z]` |
+| `ugaseni_zvucnici_ne_dobijaju_zvuk` | i ostali vide zastavicu "deafened" |
 | `kanal_sa_lozinkom` | pogrešna i ispravna lozinka |
 | `pun_kanal_i_nepostojeci_kanal` | |
 | `prelazak_iz_kanala_u_kanal_i_izlazak` | obavijest "napustio kanal", tačni brojevi u State |
@@ -84,7 +85,8 @@ klijente (`ClientCore`, isti kod kao u GUI-ju) preko pravog WebSocket-a.
 | `server_pun` | `ServerFull` sa tačnim razlogom |
 | `neaktivna_veza_se_zatvara` | "duh" bez pinga izbačen; klijent koji pinga ostaje |
 | `port_zauzet` | drugi server na istom portu se ne pokrene |
-| `http_stranica_i_zdravlje` | `/`, `/zdravlje`, 404 |
+| `ping_svakog_korisnika` | svaki klijent dobije ping drugog preko `Pings`; kad neko ode, nestane i njegov ping |
+| `http_stranica_i_health` | `/`, `/health`, 404 |
 | `mnogo_klijenata_istovremeno` | 15 klijenata šalje istovremeno; svaki dobije tačno 14 × 40 paketa |
 | `cijeli_put_zvuka_opus_kroz_server` | ton -> Opus -> server -> jitter buffer -> dekoder -> mikser; nivo na kraju oko -9 dB |
 
@@ -113,11 +115,12 @@ curenja memorije, a ThreadSanitizer ne prijavljuje nijedan problem.
 ## `dormick_bot`: ručna provjera
 
 Konzolni klijent bez GUI-ja i bez zvučne kartice. Spoji se, uđe u kanal,
-pošalje poruku i, sa `--ton`, "priča" tonom od 440 Hz (2 s ton, 2 s tišina).
-Ispisuje chat i svakih 5 s ping te broj poslanih i primljenih paketa.
+pošalje poruku i, sa `--tone`, "priča" tonom od 440 Hz (2 s ton, 2 s tišina).
+Ispisuje chat i svakih 5 s svoj ping, ping ostalih te broj poslanih i
+primljenih paketa.
 
 ```bash
-./build/dormick_bot --server dormick.tvojadomena.com --ime Bot --kanal 1 --ton --poruka "test"
+./build/dormick_bot --server dormick.tvojadomena.com --name Bot --channel 1 --tone --message "test"
 ```
 
 Korisno za:
@@ -147,9 +150,33 @@ popravljene.
 4. **"Duhovi" u kanalima.** Klijent koji ostane bez interneta bez urednog
    zatvaranja ostajao bi u kanalu dok TCP ne odustane (satima). Dodan je
    timeout od 30 s bez ijedne poruke.
-5. **Greška u testu** (ne u programu): pokazivač u privremenu kopiju stanja;
+5. **Race u Crow-u pri gašenju.** ThreadSanitizer (ne svaki put, zavisi od
+   tajminga): `stop()` piše zastavicu `shutting_down_`, a nit koja prima nove
+   konekcije je čita istovremeno. Zastavica je bila običan `bool`; zakrpa u
+   `cmake/Dependencies.cmake` je pretvara u `std::atomic<bool>`. Zato je
+   ThreadSanitizer test korisno pustiti više puta zaredom.
+6. **Greška u testu** (ne u programu): pokazivač u privremenu kopiju stanja;
    pronašao ga je AddressSanitizer.
-6. **Velika/mala slova u adresi.** `WSS://...` nije bio prepoznat kao šema.
+7. **Velika/mala slova u adresi.** `WSS://...` nije bio prepoznat kao šema.
+
+## Provjera interfejsa
+
+Interfejs nema automatske testove; provjeren je ručno sa lokalnim serverom i
+nekoliko botova u istom kanalu (jedan "priča" tonom, ostali šalju poruke):
+ulazak u kanal jednim klikom, zeleni prsten oko avatara dok neko priča, ping
+pored svakog imena, mute i deafen (ikonice postanu crvene i precrtane, a
+ostali vide iste ikonice), prozor za lozinku, postavke, statistika, obje teme
+i slova č ć š đ ž.
+
+Da se ne bi pomjerao miš na radnoj površini, klijent se može pokrenuti u
+posebnom X serveru (Xephyr) i voditi preko `xdotool`-a:
+
+```bash
+Xephyr :7 -screen 1100x700 &
+DISPLAY=:7 ./build/dormick &
+DISPLAY=:7 xdotool mousemove 787 414 click 1     # dugme "Connect"
+DISPLAY=:7 import -window root slika.png         # screenshot (ImageMagick)
+```
 
 ## Greške iz prve verzije (`stari/`) koje nova verzija nema
 

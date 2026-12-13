@@ -9,7 +9,7 @@
 # sam razlikuje:
 #   https://dormick.tvojadomena.com/         -> web stranica
 #   wss://dormick.tvojadomena.com/ws         -> WebSocket za klijente
-#   https://dormick.tvojadomena.com/zdravlje -> status servera
+#   https://dormick.tvojadomena.com/health   -> status servera
 
 tunnel: TUNEL_ID
 credentials-file: /etc/cloudflared/TUNEL_ID.json

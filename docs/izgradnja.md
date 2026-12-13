@@ -11,6 +11,8 @@ preuzme sa GitHub-a i izgradi (`FetchContent`), pa je prva izgradnja sporija
 | `DORMICK_BUILD_SERVER` | ON na Linuxu, OFF drugdje | server (`dormick_server`) |
 | `DORMICK_BUILD_CLIENT` | ON | desktop klijent (`dormick`) i `dormick_bot` |
 | `DORMICK_BUILD_TESTS` | ON | testovi |
+| `DORMICK_USE_MBEDTLS` | OFF | mbedTLS umjesto OpenSSL-a i na Linuxu (provjera Windows puta) |
+| `DORMICK_FORCE_FETCH` | OFF | ne koristi sistemske Opus/PortAudio/GLFW nego ih izgradi iz izvora, kao na Windowsu |
 
 Primjer: `cmake -S . -B build -DDORMICK_BUILD_CLIENT=OFF`
 
@@ -59,8 +61,9 @@ ctest --test-dir build -C Release --output-on-failure
 ```
 
 Program je u `build\Release\dormick.exe`. Na Windowsu se sve biblioteke
-preuzimaju i grade, a za TLS (`wss://`) se koristi mbedTLS, koji CMake
-takođe sam preuzme. Server se po defaultu ne gradi na Windowsu.
+preuzimaju i grade, a za TLS (`wss://`) se koristi mbedTLS 3.6, koji CMake
+takođe sam preuzme. Certifikate servera provjerava preko Windows spremišta
+certifikata. Server se po defaultu ne gradi na Windowsu.
 
 Klijent je "GUI" program: nema crnog konzolnog prozora.
 

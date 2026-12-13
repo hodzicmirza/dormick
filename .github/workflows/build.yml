@@ -9,7 +9,7 @@ jobs:
   linux:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Biblioteke
         run: |
           sudo apt-get update
@@ -21,7 +21,7 @@ jobs:
         run: cmake --build build
       - name: Testovi
         run: ctest --test-dir build --output-on-failure
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: dormick-linux
           path: |
@@ -32,7 +32,7 @@ jobs:
   linux-sanitizeri:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Biblioteke
         run: |
           sudo apt-get update
@@ -48,14 +48,14 @@ jobs:
   windows:
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Konfiguracija
         run: cmake -S . -B build
       - name: Izgradnja
         run: cmake --build build --config Release --parallel
       - name: Testovi
         run: ctest --test-dir build -C Release --output-on-failure
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: dormick-windows
           path: |
@@ -63,9 +63,9 @@ jobs:
             build/Release/dormick_bot.exe
 
   macos:
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Alati
         run: brew install ninja
       - name: Konfiguracija
@@ -76,7 +76,7 @@ jobs:
         run: ctest --test-dir build --output-on-failure
       - name: Pakovanje
         run: cd build && zip -r dormick-macos.zip dormick.app dormick_bot
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: dormick-macos
           path: build/dormick-macos.zip

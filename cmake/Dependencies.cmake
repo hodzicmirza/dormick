@@ -72,6 +72,23 @@ macro(dormick_fetch_server_deps)
     message(STATUS "Crow: popravljeno curenje memorije kod prevelikih poruka")
   endif()
 
+  # Zakrpa 3: stop() postavlja zastavicu shutting_down_ iz jedne niti, a nit
+  # koja prima nove konekcije je cita u isto vrijeme. Obican bool tu nije
+  # dovoljan (ThreadSanitizer to prijavi kao data race), treba std::atomic.
+  file(READ "${_crow_srv}" _crow_txt)
+  string(FIND "${_crow_txt}" "DORMICK_ATOMIC" _crow_patched)
+  if(_crow_patched EQUAL -1)
+    string(REPLACE
+      "        bool shutting_down_ = false;"
+      "        std::atomic<bool> shutting_down_{false}; /* DORMICK_ATOMIC */"
+      _crow_new "${_crow_txt}")
+    if(_crow_new STREQUAL _crow_txt)
+      message(FATAL_ERROR "Ne mogu zakrpiti Crow (shutting_down_): kod se promijenio")
+    endif()
+    file(WRITE "${_crow_srv}" "${_crow_new}")
+    message(STATUS "Crow: shutting_down_ je sada std::atomic")
+  endif()
+
   add_library(crow_headers INTERFACE)
   target_include_directories(crow_headers SYSTEM INTERFACE
     "${asio_SOURCE_DIR}/asio/include"

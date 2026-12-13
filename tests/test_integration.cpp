@@ -193,7 +193,7 @@ TEST(ulazak_u_kanal_i_chat) {
     auto ch = findChannel(c.core.snapshot(), 1);
     return ch.id && ch.users.size() == 2;
   }));
-  CHECK(a.chatContains("Bojan je usao u kanal"));
+  CHECK(a.chatContains("Bojan joined the channel"));
 
   a.core.sendChat("zdravo svima, šta ima?");
   CHECK(waitFor([&] { return b.chatContains("zdravo svima, šta ima?"); }));
@@ -215,7 +215,7 @@ TEST(chat_bez_kanala_se_ne_salje) {
   TestClient a;
   REQUIRE(a.connect(server, "Ana"));
   a.core.sendChat("ima li koga");
-  CHECK(a.chatContains("Prvo udji u neki kanal"));
+  CHECK(a.chatContains("Join a voice channel first"));
 }
 
 TEST(zvuk_ide_samo_drugima_u_istom_kanalu) {
@@ -284,7 +284,7 @@ TEST(kanal_sa_lozinkom) {
   TestClient a;
   REQUIRE(a.connect(server, "Ana"));
   a.core.join(3, "pogresna");
-  CHECK(waitFor([&] { return a.chatContains("Pogresna lozinka"); }));
+  CHECK(waitFor([&] { return a.chatContains("Wrong password"); }));
   CHECK_EQ(a.core.channel(), 0);
   CHECK(a.joinAndWait(3, "lozinka"));
   auto ch = findChannel(a.core.snapshot(), 3);
@@ -300,9 +300,9 @@ TEST(pun_kanal_i_nepostojeci_kanal) {
   REQUIRE(b.connect(server, "Bojan"));
   REQUIRE(a.joinAndWait(4));  // kanal 4 prima samo jednog
   b.core.join(4);
-  CHECK(waitFor([&] { return b.chatContains("Kanal je pun"); }));
+  CHECK(waitFor([&] { return b.chatContains("The channel is full"); }));
   b.core.join(200);
-  CHECK(waitFor([&] { return b.chatContains("Taj kanal ne postoji"); }));
+  CHECK(waitFor([&] { return b.chatContains("That channel does not exist"); }));
   CHECK_EQ(b.core.channel(), 0);
 }
 
@@ -315,7 +315,7 @@ TEST(prelazak_iz_kanala_u_kanal_i_izlazak) {
   REQUIRE(a.joinAndWait(1));
   REQUIRE(b.joinAndWait(1));
   REQUIRE(a.joinAndWait(2));
-  CHECK(waitFor([&] { return b.chatContains("Ana je napustio kanal"); }));
+  CHECK(waitFor([&] { return b.chatContains("Ana left the channel"); }));
   CHECK(waitFor([&] {
     auto s = b.core.snapshot();
     auto c1 = findChannel(s, 1);
@@ -428,7 +428,7 @@ TEST(previse_chat_poruka) {
   REQUIRE(a.connect(server, "Ana"));
   REQUIRE(a.joinAndWait(1));
   for (int i = 0; i < 20; i++) a.core.sendChat("spam " + std::to_string(i));
-  CHECK(waitFor([&] { return a.chatContains("previse poruka"); }));
+  CHECK(waitFor([&] { return a.chatContains("too fast"); }));
   // Veza ostaje otvorena, samo su visak poruke odbacene.
   CHECK(a.core.state() == ConnState::Connected);
   int received = 0;
@@ -450,6 +450,43 @@ TEST(server_pun) {
   c.core.connect(urlFor(server), "Cedo");
   CHECK(waitFor([&] { return c.core.state() == ConnState::Disconnected; }));
   CHECK_EQ(c.core.snapshot().lastError, proto::errorText(proto::ErrorCode::ServerFull));
+}
+
+TEST(ping_svakog_korisnika) {
+  // Svaki klijent javlja svoj ping, a server ga salje svima (ovdje svakih 300 ms).
+  ServerConfig cfg = testConfig();
+  cfg.pingBroadcastMs = 300;
+  Server server(cfg);
+  REQUIRE(server.start());
+  TestClient a, b;
+  REQUIRE(a.connect(server, "Ana"));
+  REQUIRE(b.connect(server, "Bojan"));
+  uint16_t aId = a.core.snapshot().myId;
+  uint16_t bId = b.core.snapshot().myId;
+
+  // Prvi tick izmjeri ping, drugi (2 s kasnije) ga javi serveru.
+  auto start = std::chrono::steady_clock::now();
+  bool ok = false;
+  while (std::chrono::steady_clock::now() - start < 8s) {
+    a.core.tick();
+    b.core.tick();
+    auto sa = a.core.snapshot();
+    auto sb = b.core.snapshot();
+    if (sa.pings.count(bId) && sb.pings.count(aId)) {
+      ok = true;
+      break;
+    }
+    std::this_thread::sleep_for(50ms);
+  }
+  CHECK(ok);
+  auto sa = a.core.snapshot();
+  CHECK(sa.pingMs >= 0);
+  CHECK(sa.pings.count(bId) == 1);
+  if (sa.pings.count(bId)) CHECK(sa.pings.at(bId) >= 0 && sa.pings.at(bId) < 1000);
+
+  // Kad Bojan ode, nestane i njegov ping.
+  b.core.disconnect();
+  CHECK(waitFor([&] { return a.core.snapshot().pings.count(bId) == 0; }, 3000ms));
 }
 
 TEST(neaktivna_veza_se_zatvara) {
@@ -487,7 +524,7 @@ TEST(port_zauzet) {
   CHECK(!second.start());
 }
 
-TEST(http_stranica_i_zdravlje) {
+TEST(http_stranica_i_health) {
   Server server(testConfig());
   REQUIRE(server.start());
   ix::HttpClient http;
@@ -498,7 +535,7 @@ TEST(http_stranica_i_zdravlje) {
   CHECK_EQ(res->statusCode, 200);
   CHECK(res->body.find("Dormick") != std::string::npos);
 
-  res = http.get(base + "/zdravlje", args);
+  res = http.get(base + "/health", args);
   CHECK_EQ(res->statusCode, 200);
   CHECK(res->body.find("\"status\":\"ok\"") != std::string::npos);
 

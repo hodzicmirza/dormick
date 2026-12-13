@@ -9,7 +9,7 @@ namespace dormick {
 // Dormick server. Na jednom portu radi dvije stvari:
 //   GET /      -> web stranica (index.html)
 //   GET /ws    -> WebSocket za desktop (i kasnije web) klijente
-//   GET /zdravlje -> kratak status (za provjeru da li server radi)
+//   GET /health   -> kratak status (za provjeru da li server radi)
 //
 // Crow je sakriven iza "pimpl" pokazivaca da testovi i main.cpp ne moraju
 // ukljucivati ogromna Crow zaglavlja.

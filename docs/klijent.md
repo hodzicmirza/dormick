@@ -1,13 +1,17 @@
 # Desktop klijent
 
-![Klasična tema](slike/klasicna-tema.png)
+Klijent je na engleskom jeziku. Ovaj dokument objašnjava svaki dio prozora.
+
+![Svijetla tema](slike/light.png)
 
 ## Spajanje
 
+![Ekran za spajanje](slike/connect.png)
+
 1. Pokreni `dormick` (Windows: `dormick.exe`, macOS: `dormick.app`).
-2. U polje **Server** upiši adresu, npr. `dormick.tvojadomena.com`.
-3. U polje **Ime** upiši nadimak (1-24 znaka, slova č ć š đ ž su u redu).
-4. Klikni **Spoji se** ili pritisni Enter.
+2. U polje **SERVER ADDRESS** upiši adresu, npr. `dormick.tvojadomena.com`.
+3. U polje **YOUR NAME** upiši nadimak (1-24 znaka, slova č ć š đ ž su u redu).
+4. Klikni **Connect** ili pritisni Enter.
 
 Kako klijent pretvara upisanu adresu:
 
@@ -24,75 +28,129 @@ lokalna adresa ili adresa sa portom znači običnu.
 
 ## Glavni prozor
 
+Raspored je kao u Discordu, a gornja traka kao na prvom Facebooku.
+
 ```
-+------------------------------------------------------------------------+
-| Veza  Postavke  Pomoc                                                  |
-| [Mikrofon: UKLJ] [Zvucnici: UKLJ] [Izadji iz kanala]  # SALJEM  ||||||  |
-+-------------------------+----------------------------------------------+
-| Dormick                 | [15:51] *** Usao si u kanal 'Glavni kanal'.  |
-| > Glavni kanal  (3/20)  | [15:51] <Ana> zdravo                         |
-|   # Ana                 |                                              |
-|   # Mirza (ti) [M]      |                                              |
-|   Igrice  (1/10)        |                                              |
-|   Sastanak *  (0/5)     |                                              |
-|   Predvorje (1)         |                                              |
-|   # Cedo                | [Poruka za kanal...                ] [Posalji]|
-+-------------------------+----------------------------------------------+
-| Spojen | wss://dormick.tvojadomena.com/ws | kanal: Glavni kanal | ping 31 ms |
-+------------------------------------------------------------------------+
++--------------------------------------------------------------------------+
+| dormick  Dormick  wss://...                       [stat][set][tema][i][x] |  gornja traka
++--------------------------+-----------------------------------------------+
+| Dormick              6   | (zvuk) General                  5 in channel  |
+|--------------------------|-----------------------------------------------|
+| v VOICE CHANNELS         |  ->  You joined 'General'.            16:30   |
+| (zvuk) General     5/20  |                                               |
+|    (A) Ana          2 ms |  (T) Tarik  Today at 16:30                    |
+|    (D) Đorđe        0 ms |      Evo me, čujem vas sve.                   |
+|    (M) Mirza   [m]  1 ms |                                               |
+| (zvuk) Gaming      1/10  |                                               |
+| (lokot) Meeting     0/5  |                                               |
+|--------------------------|                                               |
+| Voice Connected      [x] |                                               |
+| General / Dormick        |                                               |
+|--------------------------| +-------------------------------------------+ |
+| (M) Mirza  [mik][sl][set]| | Message General                    [>]    | |
++--------------------------+-----------------------------------------------+
 ```
+
+### Gornja traka
+
+Lijevo je logo, naziv servera i adresa. Desno su ikonice (kad se mišem stane
+na ikonicu, pokaže se opis):
+
+| Ikonica | Šta radi |
+|---|---|
+| grafikon | prozor sa statistikom zvuka |
+| zupčanik | postavke (zvuk, tema, prečice) |
+| mjesec / sunce | prebacivanje na tamnu / svijetlu temu |
+| "i" u krugu | o programu |
+| strelica iz vrata | prekid veze sa serverom |
 
 ### Lijevo: kanali i korisnici
 
-- **Dupli klik na kanal** = ulazak. Desni klik daje meni.
-- `>` označava kanal u kojem si.
-- `*` znači da kanal ima lozinku. Pri ulasku se otvori prozor za lozinku.
-- `(3/20)` je broj korisnika i najveći dozvoljeni broj.
-- Kvadratić ispred imena svijetli zeleno dok ta osoba priča.
-- `[M]` ugašen mikrofon, `[Z]` ugašeni zvučnici.
-- **Predvorje**: spojeni korisnici koji nisu ni u jednom kanalu. Oni ne čuju
-  nikoga i niko ne čuje njih.
+- **Klik na kanal** = ulazak, kao u Discordu. Desni klik daje meni (Join /
+  Leave).
+- Kanal u kojem si je istaknut i podebljan.
+- Ikonica lokota umjesto zvučnika znači da kanal ima lozinku. Pri ulasku se
+  otvori prozor za lozinku.
+- `5/20` je broj korisnika i najveći dozvoljeni broj.
+- Ispod svakog kanala su korisnici: krug sa početnim slovom (avatar), ime i
+  **ping** desno. Ping je zelen ispod 80 ms, žut do 160 ms, a crven iznad.
+  `- ms` znači da ping još nije izmjeren (prvih par sekundi nakon spajanja).
+- **Zeleni prsten oko avatara** znači da ta osoba upravo priča.
+- Crvena precrtana ikonica mikrofona: ta osoba je ugasila mikrofon. Crvene
+  precrtane slušalice: ugasila je zvučnike (ne čuje ništa).
+- Kad se mišem stane na korisnika, pokaže se ime, ping i stanje.
+- **NOT IN A CHANNEL**: spojeni korisnici koji nisu ni u jednom kanalu. Oni ne
+  čuju nikoga i niko ne čuje njih.
+
+Svoj ping klijent mjeri sam (svake 2 s), a ping ostalih dobija od servera
+svake 3 s. Detalji su u `docs/protokol.md` (poruke `Ping` i `Pings`).
+
+### Dolje lijevo: govorni panel
+
+Vidi se samo kad si u kanalu.
+
+- **Voice Connected** i ikonica signala obojena po pingu. Ispod: kanal i
+  server. Kad se mišem stane na panel, pokaže se tačan ping.
+- Ikonica slušalice sa crtom: izlazak iz kanala (nazad u listu "not in a
+  channel").
+
+### Dolje lijevo: tvoj panel
+
+Tvoj avatar (zeleni prsten dok tvoj glas zaista ide na server), ime i stanje
+(`Online`, `Speaking`, `Muted`, `Deafened` ili `Audio problem`). Desno tri
+ikonice:
+
+| Ikonica | Šta radi | Prečica |
+|---|---|---|
+| mikrofon | uključi / isključi mikrofon; kad je isključen, ikonica je crvena | F9 |
+| slušalice | isključi sav zvuk; ikonica postane crvena i precrtana | F10 |
+| zupčanik | postavke zvuka | |
+
+Kad isključiš zvučnike, ne šalje se ni tvoj glas, a server ti prestane slati
+zvuk drugih (štedi internet).
 
 ### Desno: chat
 
-Poruke idu svima u tvom kanalu. Sistemske poruke (ko je ušao ili izašao,
-greške) počinju sa `***`. Poruka se prikaže tek kad je server potvrdi, pa ono
+Poruke idu svima u tvom kanalu. Kao u Discordu, uz prvu poruku je avatar, ime
+i vrijeme, a sljedeće poruke iste osobe u istoj minuti idu ispod bez
+ponavljanja imena. Sistemske poruke (ko je ušao, greške) su sive sa malom
+ikonicom, a greške crvene. Poruka se prikaže tek kad je server potvrdi, pa ono
 što vidiš je ono što su vidjeli i ostali.
 
-### Gore: alatna traka
+Polje za poruku je dolje. Enter ili ikonica papirnog aviona šalje poruku.
 
-- **Mikrofon** (F9): uključi/isključi slanje glasa.
-- **Zvučnici** (F10): isključi sav zvuk. Tada se ni tvoj glas ne šalje, a
-  server ti ne šalje zvuk drugih (štedi internet).
-- **ŠALJEM**: lampica svijetli kad se tvoj glas zaista šalje na server.
-- **Mjerač nivoa**: koliko je glasan mikrofon. Okomita crta je prag za slanje.
+## Postavke
 
-### Dolje: statusna traka
+Zupčanik u gornjoj traci ili u tvom panelu.
 
-Stanje veze, adresa, trenutni kanal i ping (vrijeme tamo i nazad do servera).
+![Tamna tema](slike/dark.png)
 
-## Postavke zvuka
-
-Meni *Postavke -> Zvuk i mikrofon...*:
-
-![Terminal tema i postavke](slike/terminal-tema.png)
+### Voice & Audio
 
 | Postavka | Opis |
 |---|---|
-| Mikrofon / Zvučnici | izbor uređaja; "Podrazumijevani" prati sistem |
-| Prag za slanje | glas tiši od ovoga se ne šalje (default -45 dB) |
-| Pojačanje mikrofona | 0-4x, za tihe mikrofone |
-| Glasnoća ostalih | 0-2x, glasnoća svih koji pričaju |
+| INPUT DEVICE / OUTPUT DEVICE | izbor mikrofona i zvučnika; "System default" prati sistem |
+| INPUT SENSITIVITY | mjerač nivoa mikrofona i prag za slanje (default -45 dB) |
+| MICROPHONE GAIN | 0-4x, za tihe mikrofone |
+| OUTPUT VOLUME | 0-2x, glasnoća svih koji pričaju |
+| Restart audio | ponovo pokreni zvuk (npr. nakon priključivanja slušalica) |
 
-Kako podesiti prag: pričaj normalno i gledaj mjerač. Crta treba biti malo
-desno od nivoa koji mjerač pokazuje kad šutiš (šum, ventilator), a lijevo od
-nivoa kad pričaš. Ako te ostali ne čuju na početku rečenica, pomjeri prag
-lijevo. Ako se čuje tastatura, pomjeri ga desno.
+Kako podesiti prag: pričaj normalno i gledaj traku. Traka je žuta dok je
+zvuk ispod praga (ne šalje se) i zelena kad je iznad (šalje se). Bijela
+oznaka je prag. Postavi ga malo desno od nivoa kad šutiš (šum, ventilator), a
+lijevo od nivoa kad pričaš. Ako te ostali ne čuju na početku rečenica, pomjeri
+prag lijevo. Ako se čuje tastatura, pomjeri ga desno.
 
-## Teme
+### Appearance
 
-*Postavke -> Tema*: **klasična** (siva, kao Windows 95 i stari TeamSpeak) ili
-**terminal** (zeleno na crnom).
+Svijetla (Light) ili tamna (Dark) tema, i spisak prečica.
+
+## Statistika zvuka
+
+Ikonica grafikona u gornjoj traci. Prikazuje broj poslanih paketa, tvoj ping i,
+za svakog ko je pričao: ping, primljene, puštene, izgubljene i zakasnjele
+pakete, broj prekida (underruns) i koliko paketa trenutno čeka u jitter
+bufferu. Objašnjenje je u `docs/zvuk.md`.
 
 ## Gdje se čuvaju postavke
 
@@ -100,38 +158,35 @@ Običan tekstualni fajl, može se i ručno mijenjati:
 
 | Sistem | Putanja |
 |---|---|
-| Linux | `~/.config/dormick/postavke.txt` |
-| Windows | `%APPDATA%\dormick\postavke.txt` |
-| macOS | `~/Library/Application Support/dormick/postavke.txt` |
+| Linux | `~/.config/dormick/settings.txt` |
+| Windows | `%APPDATA%\dormick\settings.txt` |
+| macOS | `~/Library/Application Support/dormick/settings.txt` |
 
 ```
 server=dormick.tvojadomena.com
-ime=Mirza
-mikrofon=
-zvucnici=
-vad_prag=-45
-pojacanje=1
-glasnoca=1
-tema=0
-mikrofon_ugasen=0
-zvucnici_ugaseni=0
+name=Mirza
+input_device=
+output_device=
+vad_threshold=-45
+mic_gain=1
+volume=1
+theme=0
+mic_muted=0
+deafened=0
 ```
 
-## Statistika
-
-*Pomoć -> Statistika zvuka* prikazuje broj poslanih paketa i, za svakog ko je
-pričao: primljene, puštene, izgubljene i zakasnjele pakete, broj prekida i
-koliko paketa trenutno čeka u jitter bufferu. Objašnjenje je u `docs/zvuk.md`.
+`theme=0` je svijetla, `theme=1` tamna tema.
 
 ## Problemi
 
-| Problem | Rješenje |
+| Poruka ili problem | Rješenje |
 |---|---|
-| "Neispravno ime" | 1-24 znaka, bez razmaka na početku i kraju |
-| "To ime je vec zauzeto" | neko drugi je spojen sa tim imenom (velika/mala slova se ne razlikuju) |
-| "Verzija klijenta nije podrzana" | server i klijent su različite verzije; ažuriraj oba |
-| Niko me ne čuje | da li si u kanalu? Je li mikrofon uključen? Svijetli li ŠALJEM kad pričaš? Ako ne, spusti prag. |
-| Ne čujem nikoga | zvučnici uključeni? Glasnoća ostalih iznad 0? Pravi izlazni uređaj u postavkama? |
-| Statusna traka: "Mikrofon: ..." greška | uređaj zauzet ili ne postoji; izaberi drugi i klikni "Ponovo pokreni zvuk" |
+| "Invalid name" | 1-24 znaka, bez razmaka na početku i kraju |
+| "That name is already taken" | neko drugi je spojen sa tim imenom (velika/mala slova se ne razlikuju) |
+| "This client version is not supported" | server i klijent su različite verzije protokola; ažuriraj oba |
+| "Connection lost: ..." | server ne radi, pogrešna adresa, ili nema interneta |
+| Niko me ne čuje | jesi li u kanalu? Je li mikrofon uključen? Dobijaš li zeleni prsten kad pričaš? Ako ne, spusti prag u postavkama. |
+| Ne čujem nikoga | zvučnici uključeni? OUTPUT VOLUME iznad 0? Pravi izlazni uređaj u postavkama? |
+| U panelu piše "Audio problem" | stani mišem na panel za detalje; uređaj je zauzet ili ne postoji, izaberi drugi pa "Restart audio" |
 | macOS: mikrofon daje tišinu | Sistemske postavke -> Privatnost -> Mikrofon -> dozvoli Dormick |
 | Linux: puno poruka "jack server is not running" u terminalu | bezopasno: PortAudio provjerava sve zvučne sisteme pri pokretanju |

@@ -1,4 +1,4 @@
-// Dormick protokol, verzija 1.
+// Dormick protokol, verzija 2.
 //
 // Svaka poruka je JEDNA binarna WebSocket poruka. WebSocket sam cuva granice
 // poruka, pa nam ne treba polje za duzinu cijele poruke.
@@ -22,7 +22,10 @@
 namespace dormick {
 namespace proto {
 
-constexpr uint8_t kVersion = 1;
+constexpr uint8_t kVersion = 2;
+
+// Vrijednost pinga kad jos nije izmjeren.
+constexpr uint16_t kNoPing = 0xFFFF;
 
 // Ogranicenja. Server odbacuje sve sto je vece.
 constexpr std::size_t kMaxMessage   = 4096;  // cijela poruka u bajtovima
@@ -55,6 +58,7 @@ enum class Type : uint8_t {
   ChatOut    = 0x86,  // chat poruka
   Info       = 0x87,  // sistemska obavijest (npr. "X je usao u kanal")
   Pong       = 0x88,  // odgovor na Ping
+  Pings      = 0x89,  // ping svih korisnika (svake 3 s)
 };
 
 enum class ErrorCode : uint8_t {
@@ -87,7 +91,8 @@ struct Hello      { uint8_t version = kVersion; std::string name; };
 struct Join       { uint8_t channelId = 0; std::string password; };
 struct Audio      { uint16_t seq = 0; std::string opus; };
 struct Chat       { std::string text; };
-struct Ping       { uint32_t token = 0; };
+// lastRttMs: ping koji je klijent izmjerio prosli put (kNoPing ako jos nije).
+struct Ping       { uint32_t token = 0; uint16_t lastRttMs = kNoPing; };
 struct Status     { uint8_t flags = 0; };
 
 struct Welcome    { uint16_t userId = 0; std::string serverName; };
@@ -97,6 +102,9 @@ struct AudioOut   { uint16_t sender = 0; uint16_t seq = 0; std::string opus; };
 struct ChatOut    { uint8_t channelId = 0; uint16_t sender = 0; std::string senderName; std::string text; };
 struct Info       { std::string text; };
 struct Pong       { uint32_t token = 0; };
+
+struct PingEntry  { uint16_t userId = 0; uint16_t ms = kNoPing; };
+struct Pings      { std::vector<PingEntry> entries; };
 
 struct UserInfo {
   uint16_t id = 0;
@@ -138,6 +146,7 @@ std::string encode(const AudioOut& m);
 std::string encode(const ChatOut& m);
 std::string encode(const Info& m);
 std::string encode(const Pong& m);
+std::string encode(const Pings& m);
 
 // ---------------------------------------------------------------------------
 // Dekodiranje (bajtovi -> struct). Vraca false ako poruka nije ispravna.
@@ -162,10 +171,11 @@ bool decode(const std::string& msg, AudioOut& out);
 bool decode(const std::string& msg, ChatOut& out);
 bool decode(const std::string& msg, Info& out);
 bool decode(const std::string& msg, Pong& out);
+bool decode(const std::string& msg, Pings& out);
 
 // Pomocne funkcije
 const char* typeName(Type t);
-const char* errorText(ErrorCode c);  // poruka na bosanskom
+const char* errorText(ErrorCode c);  // poruka za korisnika (engleski)
 const char* joinText(JoinCode c);
 
 // Provjera imena: 1..kMaxName bajtova, bez kontrolnih znakova,

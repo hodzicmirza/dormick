@@ -1,0 +1,18 @@
+# Channel list for the Dormick server.
+#
+# One channel per line:
+#   id | name | password | max_users
+#
+# id         number from 1 to 255, must be unique
+# name       1-32 bytes (UTF-8, letters like č ć š đ ž are fine)
+# password   empty = no password (max 32 characters)
+# max_users  1-255, defaults to 10 when left out
+#
+# Empty lines and lines starting with # are ignored.
+# Changes take effect after a restart: sudo systemctl restart dormick
+
+1 | General  |         | 20
+2 | Gaming   |         | 10
+3 | Music    |         | 10
+4 | Meeting  | secret  | 5
+5 | AFK      |         | 30

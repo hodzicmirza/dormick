@@ -11,14 +11,14 @@
           |                                   |
 +------ server/ ---------+        +--------- client/ ---------------------------+
 | config.*  argumenti,   |        | jezgro (biblioteka dormick_client_core):    |
-|           kanali.txt   |        |   connection.*    IXWebSocket omotač        |
+|           channels.txt |        |   connection.*    IXWebSocket omotač        |
 | server.*  Crow: HTTP + |        |   client_state.*  ClientCore: stanje + logika|
 |           WebSocket,   |        |   opus_codec.*    Opus koder/dekoder        |
 |           kanali,      |        |   voice_mixer.*   jitter buffer + miješanje |
 |           prosljeđ.    |        | GUI (program dormick):                      |
 | main.cpp               |        |   audio_engine.*  PortAudio, VAD, slanje    |
-+------------------------+        |   gui.*           Dear ImGui prozor         |
-                                  |   settings.*      postavke.txt              |
++------------------------+        |   gui.*           Dear ImGui prozor, teme   |
+                                  |   settings.*      settings.txt              |
                                   |   main.cpp        GLFW + OpenGL             |
                                   +---------------------------------------------+
                                        ^                       ^
@@ -40,7 +40,7 @@ koji koristi pravi klijent, a ne neku kopiju.
 |---|---|
 | `GET /` | web stranica (`web/index.html`, ili ugrađena ako `--web` nije zadan) |
 | `GET /<fajl>` | ostali fajlovi iz web foldera (samo slova, brojevi, `.`, `-`, `_`) |
-| `GET /zdravlje` | JSON status: `{"status":"ok","korisnika":3,"kanala":5,"protokol":1}` |
+| `GET /health` | JSON status: `{"status":"ok","users":3,"channels":5,"protocol":2}` |
 | `GET /ws` + Upgrade | WebSocket za klijente |
 
 Zato jedna adresa, npr. `dormick.tvojadomena.com`, radi i u pregledniku i u
@@ -87,6 +87,14 @@ i `dispatch` radi kao `post`, pa se sve šalje redom: prvo greška, pa close.
 Pokazivač na konekciju je siguran jer ga domar koristi samo dok drži mutex, a
 Crow konekciju briše tek nakon što pozove naš `onClose`, koji čeka isti mutex.
 
+### Ping svih korisnika
+
+Ista nit "domar" se budi svakih 250 ms. Osim zatvaranja veza i provjere
+neaktivnosti, svake 3 sekunde (`pingBroadcastMs`) napravi poruku `Pings` sa
+pingom svih prijavljenih korisnika i pošalje je svima. Ping svakog korisnika
+server ne mjeri sam: klijent ga izmjeri porukama `Ping`/`Pong` i javi ga u
+sljedećem `Ping` (polje `lastRttMs`), a server ga samo zapamti u `User::pingMs`.
+
 ### Gašenje
 
 Crow sam hvata `SIGINT` (Ctrl+C) i `SIGTERM` (`systemctl stop`). `Server::stop()`
@@ -95,13 +103,16 @@ zatvore, pa ugasi Crow.
 
 ### Zakrpe za Crow
 
-`cmake/Dependencies.cmake` nakon preuzimanja Crow-a ubaci dvije male izmjene:
+`cmake/Dependencies.cmake` nakon preuzimanja Crow-a ubaci tri male izmjene:
 
 1. **TCP_NODELAY** na svakoj primljenoj konekciji. Bez toga TCP zadržava male
    pakete (glas) do 40 ms.
 2. **Curenje memorije**: kad klijent pošalje okvir veći od dozvoljenog, Crow
    zatvori vezu, ali nikad ne obriše objekat konekcije. Svaki takav pokušaj bi
    ostavio oko 4.5 KB u memoriji servera.
+3. **Race pri gašenju**: zastavica `shutting_down_` se piše iz niti koja gasi
+   server, a čita iz niti koja prima konekcije. Bila je običan `bool`, sada je
+   `std::atomic<bool>`.
 
 Ako se Crow ažurira i kod se promijeni, CMake prekine sa jasnom porukom umjesto
 da tiho preskoči zakrpu.
@@ -130,13 +141,32 @@ da tiho preskoči zakrpu.
 - Podešavanja koja GUI mijenja dok zvuk radi (mikrofon ugašen, prag, pojačanje)
   su `std::atomic`.
 
+### Izgled
+
+Cijeli interfejs je u `client/gui.cpp`. Raspored je kao u Discordu: lijevo
+kolona sa kanalima i korisnicima, dolje lijevo panel "Voice Connected" (kad si
+u kanalu) i panel sa tvojim imenom i dugmadima za mikrofon, zvučnike i
+postavke, desno chat. Gornja traka je kao na prvom Facebooku: puna boja i logo
+malim slovima.
+
+- Boje su u strukturi `Palette` (svijetla i tamna tema, `lightPalette()` i
+  `darkPalette()`), a `applyTheme()` ih prenese u ImGui stil.
+- Ikonice su iz fonta Font Awesome. Font se ugradi u program, a svaka ikonica
+  je običan UTF-8 tekst iz `client/icons.h` (npr. `ICON_MIC`), pa se može
+  staviti u bilo koji tekst ili dugme.
+- Redovi u listi kanala i korisnika se crtaju ručno preko `ImDrawList`
+  (avatar kao krug sa početnim slovom, ime, ping desno), a ispod njih je
+  nevidljivo dugme (`InvisibleButton`) koje prima klik i hover.
+- Boja avatara se računa iz imena (FNV hash), pa ista osoba ima istu boju kod
+  svih korisnika.
+
 ### Zašto ImGui
 
 Dear ImGui je "immediate mode" biblioteka: nema objekata za dugmad i prozore,
-nego se svaki frame pozovu funkcije koje crtaju (`if (ImGui::Button("Spoji se")) ...`).
+nego se svaki frame pozovu funkcije koje crtaju (`if (ImGui::Button("Connect")) ...`).
 Za mali program sa par ekrana to je najkraći kod, radi isto na sva tri sistema
-(preko GLFW-a i OpenGL-a) i lako se oblikuje u "old school" izgled: kvadratni
-uglovi, okviri od jednog piksela, monospace font.
+(preko GLFW-a i OpenGL-a), a uz malo crtanja preko `ImDrawList` može izgledati
+moderno: zaobljeni uglovi, avatari, ikonice.
 
 ## Zašto ovakav dizajn, ukratko
 

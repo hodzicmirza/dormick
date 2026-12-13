@@ -38,13 +38,13 @@ TEST(neispravni_fajlovi) {
   CHECK(!parseChannels("1 | A | | 0", ch, err));        // max 0
   CHECK(!parseChannels("1", ch, err));                  // fali naziv
   std::cout << "  primjer greske: " << err << std::endl;
-  CHECK(err.find("linija 1") != std::string::npos);
+  CHECK(err.find("line 1") != std::string::npos);
 }
 
 TEST(argumenti_komandne_linije) {
   ServerConfig cfg;
   std::string err;
-  const char* args[] = {"dormick_server", "--port", "4000", "--bind", "0.0.0.0", "--ime", "Moj server", "--max", "5"};
+  const char* args[] = {"dormick_server", "--port", "4000", "--bind", "0.0.0.0", "--name", "Moj server", "--max", "5"};
   REQUIRE(parseArgs(9, const_cast<char**>(args), cfg, err));
   CHECK_EQ(cfg.port, 4000);
   CHECK_EQ(cfg.bindAddress, "0.0.0.0");
@@ -57,7 +57,7 @@ TEST(argumenti_komandne_linije) {
   CHECK(!parseArgs(3, const_cast<char**>(bad), c2, err));
   CHECK(!err.empty());
 
-  const char* help[] = {"dormick_server", "--pomoc"};
+  const char* help[] = {"dormick_server", "--help"};
   CHECK(!parseArgs(2, const_cast<char**>(help), c2, err));
   CHECK(err.empty());
 

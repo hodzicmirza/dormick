@@ -76,7 +76,7 @@ postaje paket od oko 70-90 bajta.
 
 Poređenje sa prvom verzijom projekta:
 
-| | Prva verzija (`stari/`) | Dormick 0.2 |
+| | Prva verzija (`stari/`) | Dormick |
 |---|---|---|
 | Format | sirovi float32, 44.1 kHz | Opus, 48 kHz |
 | Podaci po sekundi | 176400 bajta (1.4 Mbit/s) | ~4000 bajta (32 kbit/s) |
