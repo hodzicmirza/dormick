@@ -146,6 +146,7 @@ std::string encode(const Chat& m) {
 std::string encode(const Ping& m) {
   Writer w(Type::Ping);
   w.u32(m.token);
+  w.u16(m.lastRttMs);
   return w.take();
 }
 
@@ -221,6 +222,17 @@ std::string encode(const Pong& m) {
   return w.take();
 }
 
+std::string encode(const Pings& m) {
+  Writer w(Type::Pings);
+  std::size_t n = m.entries.size() > 65535 ? 65535 : m.entries.size();
+  w.u16(static_cast<uint16_t>(n));
+  for (std::size_t i = 0; i < n; i++) {
+    w.u16(m.entries[i].userId);
+    w.u16(m.entries[i].ms);
+  }
+  return w.take();
+}
+
 // ------------------------------ dekodiranje --------------------------------
 
 bool peekType(const std::string& msg, Type& out) {
@@ -259,6 +271,7 @@ bool decode(const std::string& msg, Chat& out) {
 bool decode(const std::string& msg, Ping& out) {
   Reader r(msg, Type::Ping);
   out.token = r.u32();
+  out.lastRttMs = r.u16();
   return r.done();
 }
 
@@ -337,6 +350,19 @@ bool decode(const std::string& msg, Pong& out) {
   return r.done();
 }
 
+bool decode(const std::string& msg, Pings& out) {
+  Reader r(msg, Type::Pings);
+  out = Pings{};
+  uint16_t count = r.u16();
+  for (int i = 0; i < count && r.ok(); i++) {
+    PingEntry e;
+    e.userId = r.u16();
+    e.ms = r.u16();
+    out.entries.push_back(e);
+  }
+  return r.done();
+}
+
 // ------------------------------- pomocne -----------------------------------
 
 const char* typeName(Type t) {
@@ -356,32 +382,33 @@ const char* typeName(Type t) {
     case Type::ChatOut: return "ChatOut";
     case Type::Info: return "Info";
     case Type::Pong: return "Pong";
+    case Type::Pings: return "Pings";
   }
-  return "Nepoznato";
+  return "Unknown";
 }
 
 const char* errorText(ErrorCode c) {
   switch (c) {
-    case ErrorCode::BadPacket: return "Neispravna poruka";
-    case ErrorCode::BadVersion: return "Verzija klijenta nije podrzana na ovom serveru";
-    case ErrorCode::BadName: return "Neispravno ime (1-24 znaka, bez razmaka na pocetku i kraju)";
-    case ErrorCode::NameTaken: return "To ime je vec zauzeto";
-    case ErrorCode::NotLoggedIn: return "Prvo se moras prijaviti";
-    case ErrorCode::NotInChannel: return "Nisi ni u jednom kanalu";
-    case ErrorCode::RateLimited: return "Saljes previse poruka, uspori malo";
-    case ErrorCode::ServerFull: return "Server je pun";
+    case ErrorCode::BadPacket: return "Malformed message";
+    case ErrorCode::BadVersion: return "This client version is not supported by the server";
+    case ErrorCode::BadName: return "Invalid name (1-24 characters, no spaces at the start or end)";
+    case ErrorCode::NameTaken: return "That name is already taken";
+    case ErrorCode::NotLoggedIn: return "You have to log in first";
+    case ErrorCode::NotInChannel: return "You are not in a channel";
+    case ErrorCode::RateLimited: return "You are sending too fast, slow down";
+    case ErrorCode::ServerFull: return "The server is full";
   }
-  return "Nepoznata greska";
+  return "Unknown error";
 }
 
 const char* joinText(JoinCode c) {
   switch (c) {
-    case JoinCode::Ok: return "Usao si u kanal";
-    case JoinCode::NoSuchChannel: return "Taj kanal ne postoji";
-    case JoinCode::WrongPassword: return "Pogresna lozinka";
-    case JoinCode::ChannelFull: return "Kanal je pun";
+    case JoinCode::Ok: return "Joined the channel";
+    case JoinCode::NoSuchChannel: return "That channel does not exist";
+    case JoinCode::WrongPassword: return "Wrong password";
+    case JoinCode::ChannelFull: return "The channel is full";
   }
-  return "Nepoznat odgovor";
+  return "Unknown answer";
 }
 
 bool isValidUtf8(const std::string& s) {

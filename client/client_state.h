@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <map>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -39,7 +40,8 @@ struct Snapshot {
   std::vector<proto::ChannelInfo> channels;
   std::vector<proto::UserInfo> lobby;
   std::string lastError;
-  int pingMs = -1;
+  int pingMs = -1;                  // moj ping (mjerim ga sam)
+  std::map<uint16_t, int> pings;    // ping ostalih: ID korisnika -> ms (od servera)
 };
 
 // Pretvara ono sto korisnik upise u pravu WebSocket adresu:

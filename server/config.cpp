@@ -32,8 +32,8 @@ bool toInt(const std::string& s, long min, long max, long& out) {
 
 std::vector<ChannelConfig> defaultChannels() {
   return {
-      {1, "Glavni kanal", "", 20},
-      {2, "Igrice", "", 10},
+      {1, "General", "", 20},
+      {2, "Gaming", "", 10},
       {3, "AFK", "", 20},
   };
 }
@@ -56,40 +56,40 @@ bool parseChannels(const std::string& text, std::vector<ChannelConfig>& out, std
     while (std::getline(ss, part, '|')) parts.push_back(trim(part));
     if (!t.empty() && t.back() == '|') parts.push_back("");
 
-    std::string where = "linija " + std::to_string(lineNo) + ": ";
+    std::string where = "line " + std::to_string(lineNo) + ": ";
     if (parts.size() < 2 || parts.size() > 4) {
-      error = where + "ocekujem 'id | naziv | lozinka | max'";
+      error = where + "expected 'id | name | password | max'";
       return false;
     }
 
     ChannelConfig c;
     long v = 0;
     if (!toInt(parts[0], 1, 255, v)) {
-      error = where + "id mora biti broj od 1 do 255";
+      error = where + "id must be a number from 1 to 255";
       return false;
     }
     c.id = static_cast<uint8_t>(v);
     if (ids.count(c.id)) {
-      error = where + "id " + parts[0] + " se ponavlja";
+      error = where + "id " + parts[0] + " is used twice";
       return false;
     }
     ids.insert(c.id);
 
     c.name = parts[1];
     if (c.name.empty() || c.name.size() > proto::kMaxChannelName || !proto::isValidUtf8(c.name)) {
-      error = where + "naziv kanala mora imati 1-32 bajta";
+      error = where + "channel name must be 1-32 bytes";
       return false;
     }
 
     if (parts.size() >= 3) c.password = parts[2];
     if (c.password.size() > proto::kMaxPassword) {
-      error = where + "lozinka je preduga (najvise 32)";
+      error = where + "password is too long (max 32)";
       return false;
     }
 
     if (parts.size() == 4 && !parts[3].empty()) {
       if (!toInt(parts[3], 1, 255, v)) {
-        error = where + "max korisnika mora biti broj od 1 do 255";
+        error = where + "max users must be a number from 1 to 255";
         return false;
       }
       c.maxUsers = static_cast<uint8_t>(v);
@@ -98,11 +98,11 @@ bool parseChannels(const std::string& text, std::vector<ChannelConfig>& out, std
   }
 
   if (out.empty()) {
-    error = "nema nijednog kanala";
+    error = "no channels defined";
     return false;
   }
   if (out.size() > 200) {
-    error = "previse kanala (najvise 200)";
+    error = "too many channels (max 200)";
     return false;
   }
   return true;
@@ -111,7 +111,7 @@ bool parseChannels(const std::string& text, std::vector<ChannelConfig>& out, std
 bool loadChannelsFile(const std::string& path, std::vector<ChannelConfig>& out, std::string& error) {
   std::ifstream f(path);
   if (!f) {
-    error = "ne mogu otvoriti fajl " + path;
+    error = "cannot open file " + path;
     return false;
   }
   std::stringstream ss;
@@ -125,18 +125,18 @@ bool loadChannelsFile(const std::string& path, std::vector<ChannelConfig>& out, 
 
 const char* usageText() {
   return
-      "Upotreba: dormick_server [opcije]\n"
+      "Usage: dormick_server [options]\n"
       "\n"
-      "  --port N          port na kojem server slusa (default 3000)\n"
-      "  --bind ADRESA     adresa na kojoj slusa (default 127.0.0.1;\n"
-      "                    0.0.0.0 ako se klijenti spajaju direktno u LAN-u)\n"
-      "  --kanali FAJL     fajl sa listom kanala (vidi deploy/kanali.txt)\n"
-      "  --web FOLDER      folder sa index.html za web stranicu\n"
-      "  --ime NAZIV       naziv servera koji klijenti vide\n"
-      "  --max N           najveci broj korisnika (default 64)\n"
-      "  --timeout S       zatvori vezu koja S sekundi ne posalje nista (default 30)\n"
-      "  --tiho            ne ispisuj dogadjaje u konzolu\n"
-      "  --pomoc           ova poruka\n";
+      "  --port N          port to listen on (default 3000)\n"
+      "  --bind ADDRESS    address to listen on (default 127.0.0.1;\n"
+      "                    use 0.0.0.0 if clients connect directly over the LAN)\n"
+      "  --channels FILE   file with the channel list (see deploy/channels.txt)\n"
+      "  --web DIR         directory with index.html for the web page\n"
+      "  --name NAME       server name shown to clients\n"
+      "  --max N           maximum number of users (default 64)\n"
+      "  --timeout S       close connections silent for S seconds (default 30)\n"
+      "  --quiet           do not print events to the console\n"
+      "  --help            show this message\n";
 }
 
 bool parseArgs(int argc, char** argv, ServerConfig& cfg, std::string& error) {
@@ -145,7 +145,7 @@ bool parseArgs(int argc, char** argv, ServerConfig& cfg, std::string& error) {
     std::string a = argv[i];
     auto value = [&](std::string& out) -> bool {
       if (i + 1 >= argc) {
-        error = "opcija " + a + " trazi vrijednost";
+        error = "option " + a + " needs a value";
         return false;
       }
       out = argv[++i];
@@ -154,35 +154,35 @@ bool parseArgs(int argc, char** argv, ServerConfig& cfg, std::string& error) {
 
     std::string v;
     long n = 0;
-    if (a == "--pomoc" || a == "--help" || a == "-h") {
+    if (a == "--help" || a == "-h") {
       error.clear();
       return false;
     } else if (a == "--port") {
       if (!value(v)) return false;
-      if (!toInt(v, 0, 65535, n)) { error = "neispravan port: " + v; return false; }
+      if (!toInt(v, 0, 65535, n)) { error = "invalid port: " + v; return false; }
       cfg.port = static_cast<uint16_t>(n);
     } else if (a == "--bind") {
       if (!value(cfg.bindAddress)) return false;
-    } else if (a == "--kanali") {
+    } else if (a == "--channels") {
       if (!value(v)) return false;
       if (!loadChannelsFile(v, cfg.channels, error)) return false;
     } else if (a == "--web") {
       if (!value(cfg.webRoot)) return false;
-    } else if (a == "--ime") {
+    } else if (a == "--name") {
       if (!value(cfg.serverName)) return false;
-      if (cfg.serverName.empty() || cfg.serverName.size() > 64) { error = "naziv servera 1-64 znaka"; return false; }
+      if (cfg.serverName.empty() || cfg.serverName.size() > 64) { error = "server name must be 1-64 characters"; return false; }
     } else if (a == "--max") {
       if (!value(v)) return false;
-      if (!toInt(v, 1, 1000, n)) { error = "--max mora biti 1-1000"; return false; }
+      if (!toInt(v, 1, 1000, n)) { error = "--max must be 1-1000"; return false; }
       cfg.maxUsers = static_cast<std::size_t>(n);
     } else if (a == "--timeout") {
       if (!value(v)) return false;
-      if (!toInt(v, 5, 3600, n)) { error = "--timeout mora biti 5-3600 sekundi"; return false; }
+      if (!toInt(v, 5, 3600, n)) { error = "--timeout must be 5-3600 seconds"; return false; }
       cfg.idleTimeoutSec = static_cast<int>(n);
-    } else if (a == "--tiho") {
+    } else if (a == "--quiet") {
       cfg.quiet = true;
     } else {
-      error = "nepoznata opcija: " + a;
+      error = "unknown option: " + a;
       return false;
     }
   }

@@ -1,14 +1,14 @@
-# systemd servis za Dormick server.
+# systemd service for the Dormick server.
 #
-# Instalacija (vidi docs/server-i-cloudflare.md):
+# Install (see docs/server-i-cloudflare.md):
 #   sudo cp deploy/dormick.service /etc/systemd/system/
 #   sudo systemctl daemon-reload
 #   sudo systemctl enable --now dormick
 #
-# Logovi:  journalctl -u dormick -f
+# Logs:  journalctl -u dormick -f
 
 [Unit]
-Description=Dormick glasovni chat server
+Description=Dormick voice chat server
 After=network-online.target
 Wants=network-online.target
 
@@ -17,11 +17,11 @@ Type=simple
 User=dormick
 Group=dormick
 WorkingDirectory=/opt/dormick
-ExecStart=/opt/dormick/dormick_server --bind 127.0.0.1 --port 3000 --kanali /opt/dormick/kanali.txt --web /opt/dormick/web --ime "Dormick"
+ExecStart=/opt/dormick/dormick_server --bind 127.0.0.1 --port 3000 --channels /opt/dormick/channels.txt --web /opt/dormick/web --name "Dormick"
 Restart=on-failure
 RestartSec=3
 
-# Ogranicenja: server ne treba nista osim mreze i svog foldera.
+# Hardening: the server needs nothing but the network and its own folder.
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true

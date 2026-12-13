@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="bs">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,78 +7,101 @@
 <style>
   body {
     margin: 0;
-    background: #008080;
-    font-family: "DejaVu Sans Mono", Consolas, "Courier New", monospace;
-    font-size: 15px;
-    color: #000;
+    background: #e9eef0;
+    font-family: "DejaVu Sans", Verdana, Tahoma, sans-serif;
+    font-size: 14px;
+    color: #1f2427;
   }
-  .prozor {
-    max-width: 640px;
-    margin: 48px auto;
-    background: #c0c0c0;
-    border: 2px solid;
-    border-color: #fff #404040 #404040 #fff;
-  }
-  .naslov {
-    background: #000080;
+  .bar {
+    background: #2a6355;
     color: #fff;
-    padding: 4px 8px;
+    height: 48px;
+    line-height: 48px;
+    padding: 0 18px;
+    font-size: 24px;
     font-weight: bold;
   }
-  .sadrzaj { padding: 16px; }
-  .polje {
+  .page {
+    max-width: 860px;
+    margin: 56px auto;
+    padding: 0 20px;
+    display: flex;
+    gap: 48px;
+    flex-wrap: wrap;
+  }
+  .intro { flex: 1 1 320px; }
+  .intro h1 { color: #2f8070; font-size: 24px; margin: 18px 0 8px; }
+  .intro p { color: #67737a; line-height: 1.5; }
+  .card {
+    flex: 0 0 340px;
     background: #fff;
-    border: 2px solid;
-    border-color: #404040 #fff #fff #404040;
-    padding: 8px;
-    margin: 8px 0 16px;
+    border: 1px solid #d3dcdf;
+    border-radius: 8px;
+    padding: 20px 24px;
   }
-  code { background: #e0e0e0; padding: 0 3px; }
-  #status { font-weight: bold; }
-  a { color: #000080; }
-  .dugme {
-    display: inline-block;
-    background: #c0c0c0;
-    border: 2px solid;
-    border-color: #fff #404040 #404040 #fff;
-    padding: 4px 14px;
-    color: #000;
+  .card h2 { font-size: 15px; margin: 0 0 4px; }
+  .label { font-size: 11px; font-weight: bold; color: #67737a; margin-top: 16px; }
+  .field {
+    background: #f1f4f5;
+    border: 1px solid #d3dcdf;
+    border-radius: 6px;
+    padding: 8px 10px;
+    margin-top: 4px;
+    font-family: "DejaVu Sans Mono", Consolas, monospace;
+  }
+  .ok { color: #2ea05a; font-weight: bold; }
+  .bad { color: #d9403a; font-weight: bold; }
+  .button {
+    display: block;
+    text-align: center;
+    margin-top: 20px;
+    background: #2f8070;
+    color: #fff;
+    font-weight: bold;
     text-decoration: none;
+    border-radius: 6px;
+    padding: 11px;
   }
+  .button:hover { background: #379685; }
+  ol { color: #67737a; padding-left: 18px; line-height: 1.6; }
 </style>
 </head>
 <body>
-<div class="prozor">
-  <div class="naslov">Dormick - glasovni chat</div>
-  <div class="sadrzaj">
-    <p>Ovo je Dormick server. Za razgovor treba desktop klijent (Linux, Windows, macOS).</p>
-
-    <div class="polje">
-      Status servera: <span id="status">provjeravam...</span><br>
-      Adresa za klijent: <code id="adresa"></code>
-    </div>
-
-    <p>Kako se spojiti:</p>
+<div class="bar">dormick</div>
+<div class="page">
+  <div class="intro">
+    <h1>Talk with your friends.</h1>
+    <p>This is a Dormick voice chat server. To talk, use the desktop app
+       (Linux, Windows or macOS) and enter the address shown on the right.</p>
     <ol>
-      <li>Preuzmi klijent za svoj sistem.</li>
-      <li>U polje <b>Server</b> upisi adresu iznad.</li>
-      <li>Upisi ime i klikni <b>Spoji se</b>, pa dupli klik na kanal.</li>
+      <li>Download the app for your system.</li>
+      <li>Enter the server address and pick a name.</li>
+      <li>Click <b>Connect</b>, then click a voice channel.</li>
     </ol>
-
-    <p><a class="dugme" href="https://github.com/hodzicmirza/dormick/releases">Preuzmi klijent</a></p>
+  </div>
+  <div class="card">
+    <h2>Server</h2>
+    <div class="label">STATUS</div>
+    <div class="field" id="status">checking...</div>
+    <div class="label">ADDRESS FOR THE APP</div>
+    <div class="field" id="address"></div>
+    <a class="button" href="https://github.com/hodzicmirza/dormick/actions">Download the app</a>
   </div>
 </div>
 <script>
-  // Adresa koju korisnik upisuje u klijent je ista kao adresa ove stranice.
-  document.getElementById("adresa").textContent = location.host;
-  fetch("/zdravlje")
+  // The address for the desktop app is the same as the address of this page.
+  document.getElementById("address").textContent = location.host;
+  fetch("/health")
     .then(function (r) { return r.json(); })
     .then(function (d) {
-      document.getElementById("status").textContent =
-        "radi (" + d.korisnika + " korisnika, " + d.kanala + " kanala)";
+      var el = document.getElementById("status");
+      el.className = "field ok";
+      el.textContent = "online (" + d.users + " users, " + d.channels + " channels)";
     })
     .catch(function () {
-      document.getElementById("status").textContent = "ne odgovara";
+      var el = document.getElementById("status");
+      el.className = "field bad";
+      el.textContent = "not responding";
     });
 </script>
 </body>

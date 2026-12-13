@@ -19,7 +19,7 @@ void Connection::open(const std::string& url) {
   close();
   ws_.reset(new ix::WebSocket());
   ws_->setUrl(url);
-  // Ponovno spajanje radimo rucno (dugme "Spoji se"), ne automatski.
+  // Ponovno spajanje radimo rucno (dugme "Connect"), ne automatski.
   ws_->disableAutomaticReconnection();
   // WebSocket "ping" okvir svakih 20 s drzi vezu zivom kroz Cloudflare
   // (on zatvara veze koje su ~100 s bez ikakvog saobracaja).
@@ -43,7 +43,7 @@ void Connection::open(const std::string& url) {
         if (onMessage_) onMessage_(msg->str, msg->binary);
         break;
       case ix::WebSocketMessageType::Close:
-        if (onClose_) onClose_(msg->closeInfo.reason.empty() ? "veza zatvorena" : msg->closeInfo.reason);
+        if (onClose_) onClose_(msg->closeInfo.reason.empty() ? "connection closed" : msg->closeInfo.reason);
         break;
       case ix::WebSocketMessageType::Error:
         if (onClose_) onClose_(msg->errorInfo.reason);

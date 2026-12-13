@@ -82,24 +82,34 @@ endif()
 if(DORMICK_BUILD_CLIENT)
   dormick_fetch_client_gui_deps()   # PortAudio, GLFW, Dear ImGui
 
-  # Font (DejaVu Sans Mono) se ugradjuje u program kao niz bajtova,
-  # da bi radila slova č ć š đ ž bez obzira na operativni sistem.
-  set(_font_src "${CMAKE_CURRENT_SOURCE_DIR}/client/assets/DejaVuSansMono.ttf")
-  set(_font_cpp "${CMAKE_CURRENT_BINARY_DIR}/generated/font_data.cpp")
-  add_custom_command(
-    OUTPUT "${_font_cpp}"
-    COMMAND ${CMAKE_COMMAND} -DINPUT=${_font_src} -DOUTPUT=${_font_cpp} -DNAME=dormick_font
-            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedFile.cmake"
-    DEPENDS "${_font_src}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedFile.cmake"
-    COMMENT "Ugradjujem font u klijent"
-  )
+  # Fontovi se ugradjuju u program kao nizovi bajtova, da bi radila slova
+  # č ć š đ ž i ikonice bez obzira na operativni sistem.
+  set(_fonts
+    "DejaVuSans.ttf|dormick_font_regular"
+    "DejaVuSans-Bold.ttf|dormick_font_bold"
+    "fa-solid-subset.ttf|dormick_font_icons")
+  set(_font_cpps "")
+  foreach(_entry IN LISTS _fonts)
+    string(REPLACE "|" ";" _parts "${_entry}")
+    list(GET _parts 0 _file)
+    list(GET _parts 1 _name)
+    set(_src "${CMAKE_CURRENT_SOURCE_DIR}/client/assets/${_file}")
+    set(_cpp "${CMAKE_CURRENT_BINARY_DIR}/generated/${_name}.cpp")
+    add_custom_command(
+      OUTPUT "${_cpp}"
+      COMMAND ${CMAKE_COMMAND} -DINPUT=${_src} -DOUTPUT=${_cpp} -DNAME=${_name}
+              -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedFile.cmake"
+      DEPENDS "${_src}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedFile.cmake"
+      COMMENT "Ugradjujem ${_file} u klijent")
+    list(APPEND _font_cpps "${_cpp}")
+  endforeach()
 
   add_executable(dormick
     client/main.cpp
     client/gui.cpp
     client/audio_engine.cpp
     client/settings.cpp
-    "${_font_cpp}"
+    ${_font_cpps}
   )
   target_link_libraries(dormick PRIVATE dormick_client_core dormick_portaudio imgui_glfw)
 

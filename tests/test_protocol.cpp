@@ -20,8 +20,8 @@ TEST(hello_tam_i_nazad) {
 }
 
 TEST(big_endian_brojevi) {
-  std::string b = encode(Ping{0x01020304});
-  REQUIRE(b.size() == 5);
+  std::string b = encode(Ping{0x01020304, 0x0A0B});
+  REQUIRE(b.size() == 7);
   CHECK_EQ(static_cast<int>(static_cast<uint8_t>(b[1])), 1);
   CHECK_EQ(static_cast<int>(static_cast<uint8_t>(b[2])), 2);
   CHECK_EQ(static_cast<int>(static_cast<uint8_t>(b[3])), 3);
@@ -29,6 +29,31 @@ TEST(big_endian_brojevi) {
   Ping p;
   REQUIRE(decode(b, p));
   CHECK_EQ(p.token, 0x01020304u);
+  CHECK_EQ(static_cast<int>(static_cast<uint8_t>(b[5])), 0x0A);
+  CHECK_EQ(static_cast<int>(static_cast<uint8_t>(b[6])), 0x0B);
+  CHECK_EQ(p.lastRttMs, 0x0A0B);
+}
+
+TEST(ping_svih_korisnika) {
+  Pings in;
+  in.entries = {{1, 23}, {7, kNoPing}, {65535, 0}};
+  std::string b = encode(in);
+  CHECK_EQ(b.size(), 1u + 2u + 3u * 4u);
+  Pings out;
+  REQUIRE(decode(b, out));
+  REQUIRE(out.entries.size() == 3);
+  CHECK_EQ(out.entries[0].userId, 1);
+  CHECK_EQ(out.entries[0].ms, 23);
+  CHECK_EQ(out.entries[1].ms, kNoPing);
+  CHECK_EQ(out.entries[2].userId, 65535);
+  // Prazna lista je ispravna; skracena nije.
+  REQUIRE(decode(encode(Pings{}), out));
+  CHECK(out.entries.empty());
+  for (std::size_t n = 0; n < b.size(); n++) CHECK(!decode(b.substr(0, n), out));
+  // Novi klijent bez izmjerenog pinga salje kNoPing.
+  Ping p;
+  REQUIRE(decode(encode(Ping{5}), p));
+  CHECK_EQ(p.lastRttMs, kNoPing);
 }
 
 TEST(audio_tam_i_nazad) {
@@ -175,9 +200,10 @@ TEST(nasumicni_bajtovi_ne_ruse_dekoder) {
     std::string msg(len, '\0');
     for (char& ch : msg) ch = static_cast<char>(rng() & 0xFF);
     if (!msg.empty() && (i % 2)) msg[0] = static_cast<char>(0x83);  // cesto kao State
-    State s; Hello h; Join j; Audio a; Chat c; ErrorMsg e; ChatOut co; AudioOut ao;
+    State s; Hello h; Join j; Audio a; Chat c; ErrorMsg e; ChatOut co; AudioOut ao; Pings ps; Ping pi;
     decode(msg, s); decode(msg, h); decode(msg, j); decode(msg, a);
     decode(msg, c); decode(msg, e); decode(msg, co); decode(msg, ao);
+    decode(msg, ps); decode(msg, pi);
   }
   CHECK(true);
 }

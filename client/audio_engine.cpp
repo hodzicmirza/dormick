@@ -82,12 +82,12 @@ bool AudioEngine::start(int inputDevice, int outputDevice, VoiceMixer* mixer, Se
                                 paClipOff, &AudioEngine::outputCallback, this);
     if (err == paNoError) err = Pa_StartStream(outStream_);
     if (err != paNoError) {
-      lastError_ = std::string("Zvucnici: ") + Pa_GetErrorText(err);
+      lastError_ = std::string("Speakers: ") + Pa_GetErrorText(err);
       if (outStream_) Pa_CloseStream(outStream_);
       outStream_ = nullptr;
     }
   } else {
-    lastError_ = "Nema izlaznog zvucnog uredjaja";
+    lastError_ = "No output device";
   }
 
   // ---- ulaz (mikrofon) ----
@@ -102,12 +102,12 @@ bool AudioEngine::start(int inputDevice, int outputDevice, VoiceMixer* mixer, Se
                                 paClipOff, &AudioEngine::inputCallback, this);
     if (err == paNoError) err = Pa_StartStream(inStream_);
     if (err != paNoError) {
-      lastError_ = std::string("Mikrofon: ") + Pa_GetErrorText(err);
+      lastError_ = std::string("Microphone: ") + Pa_GetErrorText(err);
       if (inStream_) Pa_CloseStream(inStream_);
       inStream_ = nullptr;
     }
   } else if (lastError_.empty()) {
-    lastError_ = "Nema mikrofona";
+    lastError_ = "No microphone";
   }
 
   {

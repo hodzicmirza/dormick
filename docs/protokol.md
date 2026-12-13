@@ -1,4 +1,4 @@
-# Dormick protokol (verzija 1)
+# Dormick protokol (verzija 2)
 
 Ovaj dokument opisuje svaku poruku koju klijent i server razmjenjuju, bajt po
 bajt. Implementacija je u `common/protocol.h` i `common/protocol.cpp`, a
@@ -103,6 +103,7 @@ tip iz serverskog opsega, server to tretira kao neispravnu poruku.
 | `0x86` | ChatOut | S -> K | chat poruka |
 | `0x87` | Info | S -> K | sistemska obavijest |
 | `0x88` | Pong | S -> K | odgovor na Ping |
+| `0x89` | Pings | S -> K | ping svih korisnika, svake 3 s |
 
 ## 4. Poruke klijent -> server
 
@@ -112,20 +113,20 @@ Prva poruka nakon otvaranja veze. Prije nje server prihvata samo `Ping`.
 
 | Polje | Tip | Opis |
 |---|---|---|
-| version | `u8` | verzija protokola, trenutno `1` |
+| version | `u8` | verzija protokola, trenutno `2` |
 | name | `str8` | korisničko ime |
 
 Pravila za ime: 1-24 bajta UTF-8, bez kontrolnih znakova, bez razmaka na
 početku i kraju. Imena moraju biti jedinstvena; poređenje ne razlikuje velika i
 mala slova (`Mirza` i `mirza` su isto ime).
 
-Primjer, `Hello(1, "Ana")`:
+Primjer, `Hello(2, "Ana")`:
 
 ```
-01 01 03 41 6E 61
+01 02 03 41 6E 61
 |  |  |  +------- "Ana"
 |  |  +---------- dužina imena: 3
-|  +------------- verzija: 1
+|  +------------- verzija: 2
 +---------------- tip: Hello
 ```
 
@@ -185,12 +186,22 @@ dobija `Error(RateLimited)`, ali veza ostaje otvorena.
 | Polje | Tip | Opis |
 |---|---|---|
 | token | `u32` | bilo koji broj; server ga vrati nepromijenjenog |
+| lastRttMs | `u16` | ping koji je klijent izmjerio prošli put, u ms; `0xFFFF` = još nije izmjeren |
 
 Klijent stavlja trenutno vrijeme u milisekundama. Kad stigne `Pong`, razlika
 između sadašnjeg vremena i tokena je kašnjenje tamo i nazad (RTT). Klijent
-šalje ping svake 2 sekunde.
+šalje ping svake 2 sekunde, i u svakom javi prošli izmjereni RTT. Server tu
+vrijednost zapamti i šalje je ostalima u poruci `Pings` (vrijednosti veće od
+60000 ms tretira kao "nije izmjeren").
 
-Primjer, `Ping(1000)`: `06 00 00 03 E8`
+Zašto ovako, a ne da server sam mjeri ping: server bi morao slati svoje ping
+poruke i pratiti odgovore za svakog korisnika. Ovako klijent već mjeri svoj
+ping za statusnu traku, a server samo prenese broj, što je jedno polje od 2
+bajta.
+
+Primjer, `Ping(1000, 34)`: `06 00 00 03 E8 00 22`
+
+Prvi ping nakon prijave: `Ping(1000, nema)`: `06 00 00 03 E8 FF FF`
 
 ### 0x07 Status
 
@@ -218,7 +229,7 @@ Primjer, `Welcome(5, "Dormick")`: `81 00 05 07 44 6F 72 6D 69 63 6B`
 | Polje | Tip | Opis |
 |---|---|---|
 | code | `u8` | kod greške (tabela ispod) |
-| text | `str16` | opis na bosanskom, za prikaz korisniku |
+| text | `str16` | opis na engleskom, za prikaz korisniku |
 
 | Kod | Ime | Kada | Veza se zatvara? |
 |---|---|---|---|
@@ -231,10 +242,10 @@ Primjer, `Welcome(5, "Dormick")`: `81 00 05 07 44 6F 72 6D 69 63 6B`
 | 7 | RateLimited | previše poruka | ne |
 | 8 | ServerFull | server pun | da |
 
-Primjer, `Error(NameTaken, "To ime je vec zauzeto")`:
+Primjer, `Error(NameTaken, "That name is already taken")`:
 
 ```
-82 04 00 15 54 6F 20 69 6D 65 20 6A 65 20 76 65 63 20 7A 61 75 7A 65 74 6F
+82 04 00 1A 54 68 61 74 20 6E 61 6D 65 20 69 73 20 61 6C 72 65 61 64 79 20 74 61 6B 65 6E
 ```
 
 Kad server zatvara vezu, uvijek **prvo** pošalje `Error`, pa tek onda WebSocket
@@ -328,8 +339,8 @@ nikad ne izgleda kao poslana.
 |---|---|---|
 | text | `str16` | obavijest za prikaz |
 
-Primjer, `Info("Ana je usao u kanal")`:
-`87 00 13 41 6E 61 20 6A 65 20 75 73 61 6F 20 75 20 6B 61 6E 61 6C`
+Primjer, `Info("Ana joined the channel")`:
+`87 00 16 41 6E 61 20 6A 6F 69 6E 65 64 20 74 68 65 20 63 68 61 6E 6E 65 6C`
 
 ### 0x88 Pong
 
@@ -337,25 +348,55 @@ Primjer, `Info("Ana je usao u kanal")`:
 |---|---|---|
 | token | `u32` | isti broj koji je bio u Ping |
 
+### 0x89 Pings
+
+Server je svake 3 sekunde šalje svim prijavljenim korisnicima.
+
+```
+u16  broj korisnika (N)
+N x:
+  u16  ID korisnika
+  u16  ping u ms (0xFFFF = još nije izmjeren)
+```
+
+Lista uvijek sadrži sve prijavljene korisnike, pa klijent staru listu samo
+zamijeni novom. Korisnik koji je otišao jednostavno više nije u listi.
+
+Primjer: Ana (ID 5) ima 34 ms, Bob (ID 7) još nema izmjeren ping:
+
+```
+89 00 02 00 05 00 22 00 07 FF FF
+|  |     |     |     |     +---- Bob: nije izmjeren
+|  |     |     |     +---------- ID 7
+|  |     |     +---------------- Ana: 34 ms
+|  |     +---------------------- ID 5
+|  +---------------------------- 2 korisnika
++------------------------------- tip: Pings
+```
+
+Veličina je 3 + 4 x N bajta: za 64 korisnika 259 bajta svake 3 sekunde, što
+je oko 0.7 kbit/s po korisniku.
+
 ## 6. Tok jedne sesije
 
 ```
 Klijent (Ana)                       Server                         Klijent (Bob, već u kanalu 1)
      |--- WebSocket otvoren -------->|
-     |--- Hello(1, "Ana") ---------->|
+     |--- Hello(2, "Ana") ---------->|
      |<-- Welcome(5, "Dormick") -----|
      |<-- State -------------------- |---- State -------------------------->|
      |--- Join(1, "") -------------->|
      |<-- JoinResult(Ok, 1) ---------|
-     |                               |---- Info("Ana je usao u kanal") ---->|
+     |                               |---- Info("Ana joined the channel") ->|
      |<-- State -------------------- |---- State -------------------------->|
      |--- Audio(seq 0, opus) ------->|---- AudioOut(5, seq 0, opus) ------->|
      |--- Audio(seq 1, opus) ------->|---- AudioOut(5, seq 1, opus) ------->|
      |         ...  50 u sekundi dok Ana priča ...                          |
      |--- Chat("zdravo") ----------->|---- ChatOut(1, 5, "Ana", "zdravo") ->|
      |<-- ChatOut(1, 5, "Ana", ...) -|
-     |--- Ping(t) ------------------>|
+     |--- Ping(t, 34) -------------->|
      |<-- Pong(t) -------------------|
+     |<-- Pings([5: 34, 7: 41]) -----|---- Pings([5: 34, 7: 41]) --------->|
      |--- WebSocket zatvoren ------->|---- State (Ane više nema) ---------->|
 ```
 
@@ -393,7 +434,7 @@ U `Connected` stanju klijent je u predvorju (kanal 0) ili u nekom kanalu.
 - Zvuk nije šifrovan od kraja do kraja. Šifrovan je na putu (TLS do
   Cloudflare-a, pa tunel do servera), ali server i Cloudflare tehnički mogu
   vidjeti Opus pakete.
-- Lozinke kanala su u običnom tekstu u `kanali.txt` na serveru.
+- Lozinke kanala su u običnom tekstu u `channels.txt` na serveru.
 
 ## 9. Kako dodati novu poruku
 
@@ -406,3 +447,8 @@ U `Connected` stanju klijent je u predvorju (kanal 0) ili u nekom kanalu.
    (`ClientCore::handleMessage`).
 5. Ako se mijenja značenje postojeće poruke, povećaj `kVersion`. Stari
    klijenti tada dobiju jasnu grešku `BadVersion` umjesto čudnog ponašanja.
+
+Primjer iz prakse je prelaz sa verzije 1 na 2: `Ping` je dobio polje
+`lastRttMs` (poruka je sa 5 narasla na 7 bajta), a dodata je nova poruka
+`Pings`. Stari klijent bi slao `Ping` od 5 bajta, koji novi server odbija kao
+skraćen, zato je povećan `kVersion` i stari klijent odmah dobije `BadVersion`.

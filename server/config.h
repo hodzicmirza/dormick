@@ -20,6 +20,7 @@ struct ServerConfig {
   std::string webRoot;                    // folder sa index.html; prazno = ugradjena stranica
   std::size_t maxUsers = 64;
   int idleTimeoutSec = 30;                // zatvori vezu koja ovoliko dugo ne posalje nista
+  int pingBroadcastMs = 3000;             // koliko cesto svima slati ping svih korisnika
   std::vector<ChannelConfig> channels;
   bool quiet = false;                     // bez ispisa u konzolu (testovi)
 };
@@ -29,7 +30,7 @@ std::vector<ChannelConfig> defaultChannels();
 
 // Cita fajl sa kanalima. Format jedne linije:
 //
-//   id | naziv | lozinka | max_korisnika
+//   id | name | password | max_users
 //
 // Prazne linije i linije koje pocinju sa # se preskacu.
 // Vraca false i popunjava "error" ako nesto nije u redu.

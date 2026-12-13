@@ -55,6 +55,7 @@ struct User {
   std::string ip;
   int channel = 0;        // 0 = predvorje
   uint8_t flags = 0;
+  uint16_t pingMs = proto::kNoPing;  // ping koji je klijent zadnji javio
   // Zvuk: 50 paketa u sekundi je normalno, dozvolimo malo vise.
   TokenBucket audioBucket{100, 60};
   // Chat: najvise 5 poruka odjednom, pa jedna u sekundi.
@@ -77,13 +78,13 @@ std::string lower(const std::string& s) {
 }
 
 const char* kBuiltinPage = R"HTML(<!DOCTYPE html>
-<html lang="bs">
+<html lang="en">
 <head><meta charset="utf-8"><title>Dormick</title>
 <style>body{font-family:monospace;background:#c0c0c0;margin:40px}
 .box{background:#fff;border:2px solid #000;padding:16px;max-width:560px}</style></head>
-<body><div class="box"><h2>Dormick server radi</h2>
-<p>Za razgovor koristi desktop klijent i kao adresu servera upisi adresu ove stranice.</p>
-<p>WebSocket je na putanji <code>/ws</code>.</p></div></body></html>
+<body><div class="box"><h2>Dormick server is running</h2>
+<p>To talk, open the desktop client and enter the address of this page as the server.</p>
+<p>The WebSocket endpoint is <code>/ws</code>.</p></div></body></html>
 )HTML";
 
 bool isSafeFileName(const std::string& name) {
@@ -188,7 +189,7 @@ struct Server::Impl {
     if (it != channels.end()) {
       auto& mem = it->second.members;
       mem.erase(std::remove(mem.begin(), mem.end(), c), mem.end());
-      sendToChannel(u.channel, proto::encode(proto::Info{u.name + " je napustio kanal"}));
+      sendToChannel(u.channel, proto::encode(proto::Info{u.name + " left the channel"}));
     }
     u.channel = 0;
   }
@@ -214,7 +215,7 @@ struct Server::Impl {
     std::lock_guard<std::mutex> lock(mtx);
     if (users.size() >= cfg.maxUsers) {
       sendError(&conn, proto::ErrorCode::ServerFull);
-      log("Odbijena konekcija sa " + conn.get_remote_ip() + ": server je pun");
+      log("Rejected connection from " + conn.get_remote_ip() + ": server is full");
       return true;
     }
     User u;
@@ -229,12 +230,31 @@ struct Server::Impl {
     closeCv.notify_one();
   }
 
+  // Svima posalji ping svih prijavljenih korisnika (mutex je zakljucan).
+  void broadcastPings() {
+    proto::Pings p;
+    for (const auto& kv : users) {
+      if (kv.second.loggedIn) p.entries.push_back({kv.second.id, kv.second.pingMs});
+    }
+    if (p.entries.empty()) return;
+    std::string msg = proto::encode(p);
+    for (const auto& kv : users) {
+      if (kv.second.loggedIn && !kv.second.closing) send(kv.first, msg);
+    }
+  }
+
   void janitorLoop() {
     std::unique_lock<std::mutex> lock(mtx);
+    auto lastPings = Clock::now();
     while (!janitorQuit) {
-      // Budi se kad treba nesto zatvoriti, a i svake sekunde zbog provjere neaktivnosti.
-      closeCv.wait_for(lock, std::chrono::seconds(1), [this] { return janitorQuit || !toClose.empty(); });
+      // Budi se kad treba nesto zatvoriti, a i svakih 250 ms zbog pinga i neaktivnosti.
+      closeCv.wait_for(lock, std::chrono::milliseconds(250), [this] { return janitorQuit || !toClose.empty(); });
       if (janitorQuit) break;
+
+      if (Clock::now() - lastPings >= std::chrono::milliseconds(cfg.pingBroadcastMs)) {
+        lastPings = Clock::now();
+        broadcastPings();
+      }
 
       // Klijent salje Ping svake 2 s. Ko dugo ne posalje nista, vjerovatno je
       // ostao bez interneta bez urednog zatvaranja veze ("duh" u kanalu).
@@ -242,8 +262,8 @@ struct Server::Impl {
       auto limit = std::chrono::seconds(cfg.idleTimeoutSec);
       for (auto& kv : users) {
         if (!kv.second.closing && now - kv.second.lastSeen > limit) {
-          log((kv.second.loggedIn ? kv.second.name : kv.second.ip) + ": nema odziva " +
-              std::to_string(cfg.idleTimeoutSec) + " s, zatvaram vezu");
+          log((kv.second.loggedIn ? kv.second.name : kv.second.ip) + ": no response for " +
+              std::to_string(cfg.idleTimeoutSec) + " s, closing");
           toClose.insert(kv.first);
         }
       }
@@ -253,7 +273,7 @@ struct Server::Impl {
       for (Conn* c : toClose) {
         auto it = users.find(c);
         if (it != users.end()) it->second.closing = true;
-        c->close("odbijeno");
+        c->close("rejected");
       }
       toClose.clear();
     }
@@ -270,7 +290,7 @@ struct Server::Impl {
     removeFromChannel(&conn, u);
     users.erase(it);
     if (wasLoggedIn) {
-      log(name + " se odspojio (" + reason + ")");
+      log(name + " disconnected (" + reason + ")");
       broadcastState();
     }
   }
@@ -299,7 +319,7 @@ struct Server::Impl {
 
     switch (type) {
       case proto::Type::Hello: return handleHello(conn, u, data);
-      case proto::Type::Ping: return handlePing(conn, data);
+      case proto::Type::Ping: return handlePing(conn, u, data);
       default: break;
     }
 
@@ -349,17 +369,19 @@ struct Server::Impl {
     u.name = m.name;
     u.loggedIn = true;
     send(&conn, proto::encode(proto::Welcome{u.id, cfg.serverName}));
-    log(u.name + " se prijavio (id " + std::to_string(u.id) + ", " + u.ip + ")");
+    log(u.name + " logged in (id " + std::to_string(u.id) + ", " + u.ip + ")");
     broadcastState();
     return false;
   }
 
-  bool handlePing(Conn& conn, const std::string& data) {
+  bool handlePing(Conn& conn, User& u, const std::string& data) {
     proto::Ping m;
     if (!proto::decode(data, m)) {
       sendError(&conn, proto::ErrorCode::BadPacket);
       return true;
     }
+    // Ping koji klijent javi samo prenosimo ostalima (ne moze biti veci od 60 s).
+    u.pingMs = m.lastRttMs > 60000 ? proto::kNoPing : m.lastRttMs;
     send(&conn, proto::encode(proto::Pong{m.token}));
     return false;
   }
@@ -391,8 +413,8 @@ struct Server::Impl {
     u.channel = m.channelId;
     it->second.members.push_back(&conn);
     send(&conn, proto::encode(proto::JoinResult{proto::JoinCode::Ok, m.channelId}));
-    sendToChannel(u.channel, proto::encode(proto::Info{u.name + " je usao u kanal"}), &conn);
-    log(u.name + " je usao u kanal '" + it->second.cfg.name + "'");
+    sendToChannel(u.channel, proto::encode(proto::Info{u.name + " joined the channel"}), &conn);
+    log(u.name + " joined '" + it->second.cfg.name + "'");
     broadcastState();
     return false;
   }
@@ -487,18 +509,18 @@ struct Server::Impl {
           if (onOpen(conn)) requestClose(conn);
         })
         .onclose([this](Conn& conn, const std::string& reason, uint16_t) { onClose(conn, reason); })
-        .onerror([this](Conn& conn, const std::string& error) { onClose(conn, "greska: " + error); })
+        .onerror([this](Conn& conn, const std::string& error) { onClose(conn, "error: " + error); })
         .onmessage([this](Conn& conn, const std::string& data, bool isBinary) {
           if (onMessage(conn, data, isBinary)) requestClose(conn);
         });
 
-    CROW_ROUTE(app, "/zdravlje")([this]() {
+    CROW_ROUTE(app, "/health")([this]() {
       std::lock_guard<std::mutex> lock(mtx);
       std::size_t logged = 0;
       for (auto& kv : users) logged += kv.second.loggedIn ? 1 : 0;
       std::ostringstream o;
-      o << "{\"status\":\"ok\",\"korisnika\":" << logged << ",\"kanala\":" << channels.size()
-        << ",\"protokol\":" << int(proto::kVersion) << "}";
+      o << "{\"status\":\"ok\",\"users\":" << logged << ",\"channels\":" << channels.size()
+        << ",\"protocol\":" << int(proto::kVersion) << "}";
       crow::response res(o.str());
       res.set_header("Content-Type", "application/json");
       return res;
@@ -540,15 +562,15 @@ bool Server::start() {
     try {
       impl_->runFuture.get();
     } catch (const std::exception& e) {
-      if (!impl_->cfg.quiet) std::cerr << "Greska pri pokretanju: " << e.what() << std::endl;
+      if (!impl_->cfg.quiet) std::cerr << "Could not start: " << e.what() << std::endl;
     }
     return false;
   }
   impl_->running = true;
   impl_->janitorQuit = false;
   impl_->janitor = std::thread([this] { impl_->janitorLoop(); });
-  impl_->log("Dormick server slusa na " + impl_->cfg.bindAddress + ":" + std::to_string(port()) +
-             " (WebSocket na /ws, " + std::to_string(impl_->channels.size()) + " kanala)");
+  impl_->log("Dormick server listening on " + impl_->cfg.bindAddress + ":" + std::to_string(port()) +
+             " (WebSocket at /ws, " + std::to_string(impl_->channels.size()) + " channels)");
   return true;
 }
 
@@ -570,7 +592,7 @@ void Server::stop() {
   // onda ugasi Crow. Inace Crow ne obrise konekcije koje su jos otvorene.
   {
     std::lock_guard<std::mutex> lock(impl_->mtx);
-    for (auto& kv : impl_->users) kv.first->close("server se gasi", crow::websocket::CloseStatusCode::EndpointGoingAway);
+    for (auto& kv : impl_->users) kv.first->close("server shutting down", crow::websocket::CloseStatusCode::EndpointGoingAway);
   }
   for (int i = 0; i < 100; i++) {
     {

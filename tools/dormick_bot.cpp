@@ -1,8 +1,8 @@
 // dormick_bot: konzolni klijent za provjeru servera, bez GUI-ja i zvucne kartice.
 //
-//   dormick_bot --server dormick.primjer.com --ime Bot --kanal 1 --ton --poruka "zdravo"
+//   dormick_bot --server dormick.example.com --name Bot --channel 1 --tone --message "hello"
 //
-// Spoji se, udje u kanal, posalje poruku i (sa --ton) "prica" tako sto
+// Spoji se, udje u kanal, posalje poruku i (sa --tone) "prica" tako sto
 // salje ton od 440 Hz kodiran Opusom: 2 sekunde ton, 2 sekunde tisina.
 // Ispisuje sve sto dobije od servera i statistiku primljenog zvuka.
 
@@ -27,14 +27,14 @@ std::atomic<bool> gStop{false};
 void onSignal(int) { gStop = true; }
 
 void usage() {
-  std::cout << "Upotreba: dormick_bot [opcije]\n\n"
-               "  --server ADRESA   adresa servera (default localhost:3000)\n"
-               "  --ime IME         korisnicko ime (default Bot)\n"
-               "  --kanal N         udji u kanal N\n"
-               "  --lozinka L       lozinka kanala\n"
-               "  --ton             salji ton (2 s ton, 2 s tisina)\n"
-               "  --poruka TEKST    posalji chat poruku nakon ulaska u kanal\n"
-               "  --trajanje S      radi S sekundi pa izadji (default: do Ctrl+C)\n";
+  std::cout << "Usage: dormick_bot [options]\n\n"
+               "  --server ADDRESS  server address (default localhost:3000)\n"
+               "  --name NAME       user name (default Bot)\n"
+               "  --channel N       join channel N\n"
+               "  --password P      channel password\n"
+               "  --tone            send a tone (2 s tone, 2 s silence)\n"
+               "  --message TEXT    send a chat message after joining\n"
+               "  --duration S      run for S seconds, then quit (default: until Ctrl+C)\n";
 }
 }  // namespace
 
@@ -47,13 +47,13 @@ int main(int argc, char** argv) {
     std::string a = argv[i];
     auto next = [&]() -> std::string { return i + 1 < argc ? argv[++i] : ""; };
     if (a == "--server") server = next();
-    else if (a == "--ime") name = next();
-    else if (a == "--kanal") channel = std::atoi(next().c_str());
-    else if (a == "--lozinka") password = next();
-    else if (a == "--ton") tone = true;
-    else if (a == "--poruka") message = next();
-    else if (a == "--trajanje") duration = std::atoi(next().c_str());
-    else { usage(); return a == "--pomoc" ? 0 : 2; }
+    else if (a == "--name") name = next();
+    else if (a == "--channel") channel = std::atoi(next().c_str());
+    else if (a == "--password") password = next();
+    else if (a == "--tone") tone = true;
+    else if (a == "--message") message = next();
+    else if (a == "--duration") duration = std::atoi(next().c_str());
+    else { usage(); return a == "--help" ? 0 : 2; }
   }
 
   std::signal(SIGINT, onSignal);
@@ -63,17 +63,17 @@ int main(int argc, char** argv) {
   std::atomic<uint64_t> audioIn{0};
   core.onAudio = [&](const proto::AudioOut&) { audioIn++; };
 
-  std::cout << "Spajam se na " << normalizeServerUrl(server) << " kao " << name << std::endl;
+  std::cout << "Connecting to " << normalizeServerUrl(server) << " as " << name << std::endl;
   core.connect(server, name);
 
   auto start = std::chrono::steady_clock::now();
   while (!gStop && core.state() != ConnState::Connected) {
     if (core.state() == ConnState::Disconnected) {
-      std::cerr << "Neuspjesno: " << core.snapshot().lastError << std::endl;
+      std::cerr << "Failed: " << core.snapshot().lastError << std::endl;
       return 1;
     }
     if (std::chrono::steady_clock::now() - start > std::chrono::seconds(15)) {
-      std::cerr << "Isteklo vrijeme za spajanje" << std::endl;
+      std::cerr << "Timed out while connecting" << std::endl;
       return 1;
     }
     std::this_thread::sleep_for(std::chrono::milliseconds(20));
@@ -95,7 +95,7 @@ int main(int argc, char** argv) {
     core.tick();
 
     if (core.state() == ConnState::Disconnected) {
-      std::cerr << "Veza prekinuta: " << core.snapshot().lastError << std::endl;
+      std::cerr << "Connection lost: " << core.snapshot().lastError << std::endl;
       break;
     }
 
@@ -133,8 +133,12 @@ int main(int argc, char** argv) {
     if (now - lastStats > std::chrono::seconds(5)) {
       lastStats = now;
       auto s = core.snapshot();
-      std::cout << "    [stanje] kanal " << s.channel << ", ping " << s.pingMs << " ms, poslano " << seq
-                << " paketa, primljeno " << audioIn.load() << " paketa" << std::endl;
+      std::cout << "    [status] channel " << s.channel << ", ping " << s.pingMs << " ms, sent " << seq
+                << " packets, received " << audioIn.load() << " packets";
+      for (const auto& p : s.pings) {
+        if (p.first != s.myId) std::cout << ", user " << p.first << ": " << p.second << " ms";
+      }
+      std::cout << std::endl;
     }
     if (duration > 0 && now - start > std::chrono::seconds(duration)) break;
   }

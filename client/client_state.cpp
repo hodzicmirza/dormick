@@ -69,10 +69,10 @@ std::string normalizeServerUrl(const std::string& input) {
 
 const char* connStateText(ConnState s) {
   switch (s) {
-    case ConnState::Disconnected: return "Nije spojen";
-    case ConnState::Connecting: return "Spajam se...";
-    case ConnState::LoggingIn: return "Prijavljujem se...";
-    case ConnState::Connected: return "Spojen";
+    case ConnState::Disconnected: return "Disconnected";
+    case ConnState::Connecting: return "Connecting...";
+    case ConnState::LoggingIn: return "Logging in...";
+    case ConnState::Connected: return "Connected";
   }
   return "?";
 }
@@ -102,10 +102,10 @@ void ClientCore::connect(const std::string& serverInput, const std::string& name
     }
     if (snap_.url.empty()) {
       snap_.state = ConnState::Disconnected;
-      snap_.lastError = "Upisi adresu servera";
+      snap_.lastError = "Enter a server address";
       return;
     }
-    addLineLocked("", "Spajam se na " + snap_.url + " ...", ChatLine::Kind::System);
+    addLineLocked("", "Connecting to " + snap_.url + " ...", ChatLine::Kind::System);
   }
   conn_.open(normalizeServerUrl(serverInput));
 }
@@ -114,13 +114,14 @@ void ClientCore::disconnect() {
   conn_.close();
   std::lock_guard<std::mutex> lock(mtx_);
   if (snap_.state != ConnState::Disconnected) {
-    addLineLocked("", "Veza prekinuta.", ChatLine::Kind::System);
+    addLineLocked("", "Disconnected.", ChatLine::Kind::System);
   }
   snap_.state = ConnState::Disconnected;
   snap_.channels.clear();
   snap_.lobby.clear();
   snap_.channel = 0;
   snap_.pingMs = -1;
+  snap_.pings.clear();
 }
 
 void ClientCore::sendRaw(const std::string& msg) { conn_.send(msg); }
@@ -137,7 +138,7 @@ void ClientCore::sendChat(const std::string& text) {
   {
     std::lock_guard<std::mutex> lock(mtx_);
     if (snap_.channel == 0) {
-      addLineLocked("", "Prvo udji u neki kanal (dupli klik na kanal).", ChatLine::Kind::Error);
+      addLineLocked("", "Join a voice channel first (click a channel on the left).", ChatLine::Kind::Error);
       return;
     }
   }
@@ -167,15 +168,18 @@ void ClientCore::setFlags(uint8_t flags) {
 
 void ClientCore::tick() {
   auto now = std::chrono::steady_clock::now();
+  uint16_t lastRtt = proto::kNoPing;
   {
     std::lock_guard<std::mutex> lock(mtx_);
     if (snap_.state != ConnState::Connected) return;
     if (now - lastPing_ < std::chrono::seconds(2)) return;
     lastPing_ = now;
+    // Serveru javimo i prosli izmjereni ping, da ga moze pokazati ostalima.
+    if (snap_.pingMs >= 0) lastRtt = static_cast<uint16_t>(std::min(snap_.pingMs, 60000));
   }
   uint32_t token = static_cast<uint32_t>(
       std::chrono::duration_cast<std::chrono::milliseconds>(now - start_).count());
-  sendRaw(proto::encode(proto::Ping{token}));
+  sendRaw(proto::encode(proto::Ping{token, lastRtt}));
 }
 
 Snapshot ClientCore::snapshot() const {
@@ -232,13 +236,14 @@ void ClientCore::handleOpen() {
 void ClientCore::handleClose(const std::string& reason) {
   std::lock_guard<std::mutex> lock(mtx_);
   if (snap_.state == ConnState::Disconnected) return;
-  if (snap_.lastError.empty()) snap_.lastError = "Veza prekinuta: " + reason;
-  addLineLocked("", "Veza sa serverom prekinuta (" + reason + ")", ChatLine::Kind::Error);
+  if (snap_.lastError.empty()) snap_.lastError = "Connection lost: " + reason;
+  addLineLocked("", "Lost connection to the server (" + reason + ")", ChatLine::Kind::Error);
   snap_.state = ConnState::Disconnected;
   snap_.channels.clear();
   snap_.lobby.clear();
   snap_.channel = 0;
   snap_.pingMs = -1;
+  snap_.pings.clear();
 }
 
 void ClientCore::handleMessage(const std::string& data, bool binary) {
@@ -264,7 +269,7 @@ void ClientCore::handleMessage(const std::string& data, bool binary) {
         snap_.serverName = m.serverName;
         snap_.state = ConnState::Connected;
         snap_.lastError.clear();
-        addLineLocked("", "Prijavljen na server '" + m.serverName + "' kao " + snap_.myName + ".",
+        addLineLocked("", "Logged in to '" + m.serverName + "' as " + snap_.myName + ".",
                       ChatLine::Kind::System);
         break;
       }
@@ -273,7 +278,7 @@ void ClientCore::handleMessage(const std::string& data, bool binary) {
         if (!proto::decode(data, m)) return;
         std::string text = proto::errorText(m.code);
         if (snap_.state != ConnState::Connected) snap_.lastError = text;
-        addLineLocked("", "Greska: " + text, ChatLine::Kind::Error);
+        addLineLocked("", "Error: " + text, ChatLine::Kind::Error);
         break;
       }
       case proto::Type::State: {
@@ -307,7 +312,7 @@ void ClientCore::handleMessage(const std::string& data, bool binary) {
             if (ch.id == m.channelId) name = ch.name;
           }
           snap_.channel = m.channelId;
-          addLineLocked("", "Usao si u kanal '" + name + "'.", ChatLine::Kind::System);
+          addLineLocked("", "You joined '" + name + "'.", ChatLine::Kind::System);
         } else {
           addLineLocked("", proto::joinText(m.code), ChatLine::Kind::Error);
         }
@@ -332,6 +337,15 @@ void ClientCore::handleMessage(const std::string& data, bool binary) {
         uint32_t nowMs = static_cast<uint32_t>(
             std::chrono::duration_cast<std::chrono::milliseconds>(now - start_).count());
         snap_.pingMs = static_cast<int>(nowMs - m.token);
+        break;
+      }
+      case proto::Type::Pings: {
+        proto::Pings m;
+        if (!proto::decode(data, m)) return;
+        snap_.pings.clear();
+        for (const auto& e : m.entries) {
+          if (e.ms != proto::kNoPing) snap_.pings[e.userId] = e.ms;
+        }
         break;
       }
       default:

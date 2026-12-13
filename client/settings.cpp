@@ -55,9 +55,9 @@ float toFloat(const std::string& s, float def) {
 
 std::string Settings::path() {
 #ifdef _WIN32
-  return configDir() + "\\postavke.txt";
+  return configDir() + "\\settings.txt";
 #else
-  return configDir() + "/postavke.txt";
+  return configDir() + "/settings.txt";
 #endif
 }
 
@@ -73,15 +73,15 @@ bool Settings::load() {
     kv[line.substr(0, eq)] = line.substr(eq + 1);
   }
   if (kv.count("server")) server = kv["server"];
-  if (kv.count("ime")) name = kv["ime"];
-  if (kv.count("mikrofon")) inputDevice = kv["mikrofon"];
-  if (kv.count("zvucnici")) outputDevice = kv["zvucnici"];
-  if (kv.count("vad_prag")) vadThresholdDb = toFloat(kv["vad_prag"], vadThresholdDb);
-  if (kv.count("pojacanje")) inputGain = toFloat(kv["pojacanje"], inputGain);
-  if (kv.count("glasnoca")) outputVolume = toFloat(kv["glasnoca"], outputVolume);
-  if (kv.count("tema")) theme = kv["tema"] == "1" ? 1 : 0;
-  if (kv.count("mikrofon_ugasen")) micMuted = kv["mikrofon_ugasen"] == "1";
-  if (kv.count("zvucnici_ugaseni")) deafened = kv["zvucnici_ugaseni"] == "1";
+  if (kv.count("name")) name = kv["name"];
+  if (kv.count("input_device")) inputDevice = kv["input_device"];
+  if (kv.count("output_device")) outputDevice = kv["output_device"];
+  if (kv.count("vad_threshold")) vadThresholdDb = toFloat(kv["vad_threshold"], vadThresholdDb);
+  if (kv.count("mic_gain")) inputGain = toFloat(kv["mic_gain"], inputGain);
+  if (kv.count("volume")) outputVolume = toFloat(kv["volume"], outputVolume);
+  if (kv.count("theme")) theme = kv["theme"] == "1" ? 1 : 0;
+  if (kv.count("mic_muted")) micMuted = kv["mic_muted"] == "1";
+  if (kv.count("deafened")) deafened = kv["deafened"] == "1";
   return true;
 }
 
@@ -89,17 +89,17 @@ bool Settings::save() const {
   makeDirs(configDir());
   std::ofstream f(path());
   if (!f) return false;
-  f << "# Dormick postavke\n";
+  f << "# Dormick settings\n";
   f << "server=" << server << "\n";
-  f << "ime=" << name << "\n";
-  f << "mikrofon=" << inputDevice << "\n";
-  f << "zvucnici=" << outputDevice << "\n";
-  f << "vad_prag=" << vadThresholdDb << "\n";
-  f << "pojacanje=" << inputGain << "\n";
-  f << "glasnoca=" << outputVolume << "\n";
-  f << "tema=" << theme << "\n";
-  f << "mikrofon_ugasen=" << (micMuted ? 1 : 0) << "\n";
-  f << "zvucnici_ugaseni=" << (deafened ? 1 : 0) << "\n";
+  f << "name=" << name << "\n";
+  f << "input_device=" << inputDevice << "\n";
+  f << "output_device=" << outputDevice << "\n";
+  f << "vad_threshold=" << vadThresholdDb << "\n";
+  f << "mic_gain=" << inputGain << "\n";
+  f << "volume=" << outputVolume << "\n";
+  f << "theme=" << theme << "\n";
+  f << "mic_muted=" << (micMuted ? 1 : 0) << "\n";
+  f << "deafened=" << (deafened ? 1 : 0) << "\n";
   return static_cast<bool>(f);
 }
 
