@@ -1,6 +1,6 @@
-// Ikonice iz fonta Font Awesome Free (Solid). Font je ugradjen u program,
-// pa je svaka ikonica obican UTF-8 tekst koji se moze staviti u dugme ili tekst.
-// Spisak kodova: https://fontawesome.com/icons (vidi i client/assets/README.md).
+// Icons from the Font Awesome Free (Solid) font. The font is embedded in the program,
+// so each icon is plain UTF-8 text that can go into a button or text.
+// List of codes: https://fontawesome.com/icons (see also client/assets/README.md).
 
 #pragma once
 

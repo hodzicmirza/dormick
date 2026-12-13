@@ -25,8 +25,8 @@ using Clock = std::chrono::steady_clock;
 
 namespace {
 
-// "Kanta sa zetonima": svaka poruka trosi jedan zeton, a zetoni se
-// polako vracaju. Ko salje prebrzo, ostane bez zetona i poruke mu se odbacuju.
+// "Token bucket": every message uses one token, and tokens slowly come
+// back. Whoever sends too fast runs out of tokens and their messages are dropped.
 struct TokenBucket {
   double capacity;
   double perSecond;
@@ -49,18 +49,18 @@ struct TokenBucket {
 struct User {
   uint16_t id = 0;
   bool loggedIn = false;
-  bool closing = false;   // server je vec zatrazio zatvaranje
+  bool closing = false;   // the server already asked to close it
   Clock::time_point lastSeen = Clock::now();
   std::string name;
   std::string ip;
-  int channel = 0;        // 0 = predvorje
+  int channel = 0;        // 0 = lobby
   uint8_t flags = 0;
-  uint16_t pingMs = proto::kNoPing;  // ping koji je klijent zadnji javio
-  // Zvuk: 50 paketa u sekundi je normalno, dozvolimo malo vise.
+  uint16_t pingMs = proto::kNoPing;  // the ping the client reported last
+  // Audio: 50 packets per second is normal, allow a little more.
   TokenBucket audioBucket{100, 60};
-  // Chat: najvise 5 poruka odjednom, pa jedna u sekundi.
+  // Chat: at most 5 messages at once, then one per second.
   TokenBucket chatBucket{5, 1};
-  // Sve ostalo (join, ping, status...).
+  // Everything else (join, ping, status...).
   TokenBucket controlBucket{20, 5};
 };
 
@@ -108,10 +108,10 @@ struct Server::Impl {
   mutable std::mutex mtx;
   std::unordered_map<Conn*, User> users;
 
-  // Konekcije koje treba zatvoriti. Ne zatvaramo ih odmah u obradi poruke
-  // jer Crow tada posalje "close" okvir PRIJE nase poruke o gresci, pa klijent
-  // nikad ne sazna zasto je odbijen. Zato ih zatvara posebna nit ("domar"),
-  // a Crow tada sve salje redom: prvo greska, pa close.
+  // Connections that must be closed. We do not close them right away while
+  // handling a message, because Crow would then send the "close" frame BEFORE our
+  // error message, and the client would never learn why it was rejected. So a
+  // separate thread (the "janitor") closes them, and Crow sends everything in order: error first, then close.
   std::unordered_set<Conn*> toClose;
   std::condition_variable closeCv;
   std::thread janitor;
@@ -136,7 +136,7 @@ struct Server::Impl {
     std::cout << "[" << std::put_time(&tm, "%Y-%m-%d %H:%M:%S") << "] " << text << std::endl;
   }
 
-  // -------------------------------------------- pomocne (mutex je zakljucan) --
+  // -------------------------------------------- helpers (mutex is locked) --
   static void send(Conn* c, const std::string& msg) { c->send_binary(msg); }
 
   void sendError(Conn* c, proto::ErrorCode code) {
@@ -162,7 +162,7 @@ struct Server::Impl {
       const User& u = kv.second;
       if (u.loggedIn && u.channel == 0) st.lobby.push_back({u.id, u.flags, u.name});
     }
-    // Predvorje sortiramo po ID-u da redoslijed bude stalan.
+    // Sort the lobby by ID so the order stays stable.
     std::sort(st.lobby.begin(), st.lobby.end(),
               [](const proto::UserInfo& a, const proto::UserInfo& b) { return a.id < b.id; });
     return st;
@@ -195,7 +195,7 @@ struct Server::Impl {
   }
 
   uint16_t allocateId() {
-    // ID 0 ne koristimo. Preskacemo ID-eve koji su jos u upotrebi.
+    // ID 0 is not used. Skip IDs that are still in use.
     for (int tries = 0; tries < 65535; tries++) {
       uint16_t id = nextId++;
       if (nextId == 0) nextId = 1;
@@ -208,9 +208,9 @@ struct Server::Impl {
     return 0;
   }
 
-  // ------------------------------------------------------------ dogadjaji --
+  // --------------------------------------------------------------- events --
 
-  // Vraca true ako konekciju treba zatvoriti (zatvaramo je tek kad pustimo mutex).
+  // Returns true if the connection must be closed (we close it only after releasing the mutex).
   bool onOpen(Conn& conn) {
     std::lock_guard<std::mutex> lock(mtx);
     if (users.size() >= cfg.maxUsers) {
@@ -230,7 +230,7 @@ struct Server::Impl {
     closeCv.notify_one();
   }
 
-  // Svima posalji ping svih prijavljenih korisnika (mutex je zakljucan).
+  // Send everyone the ping of all logged-in users (mutex is locked).
   void broadcastPings() {
     proto::Pings p;
     for (const auto& kv : users) {
@@ -247,7 +247,7 @@ struct Server::Impl {
     std::unique_lock<std::mutex> lock(mtx);
     auto lastPings = Clock::now();
     while (!janitorQuit) {
-      // Budi se kad treba nesto zatvoriti, a i svakih 250 ms zbog pinga i neaktivnosti.
+      // Wakes up when something must be closed, and also every 250 ms for pings and idle checks.
       closeCv.wait_for(lock, std::chrono::milliseconds(250), [this] { return janitorQuit || !toClose.empty(); });
       if (janitorQuit) break;
 
@@ -256,8 +256,8 @@ struct Server::Impl {
         broadcastPings();
       }
 
-      // Klijent salje Ping svake 2 s. Ko dugo ne posalje nista, vjerovatno je
-      // ostao bez interneta bez urednog zatvaranja veze ("duh" u kanalu).
+      // The client sends a Ping every 2 s. Whoever sends nothing for a long time has probably
+      // lost the internet without closing the connection cleanly (a "ghost" in the channel).
       auto now = Clock::now();
       auto limit = std::chrono::seconds(cfg.idleTimeoutSec);
       for (auto& kv : users) {
@@ -268,8 +268,8 @@ struct Server::Impl {
         }
       }
 
-      // Dok drzimo mutex, Crow ne moze obrisati konekciju: prvo mora pozvati
-      // nas onClose, a on ceka isti mutex. Zato su pokazivaci ovdje sigurni.
+      // While we hold the mutex, Crow cannot delete a connection: it must first call
+      // our onClose, which waits for the same mutex. So the pointers here are safe.
       for (Conn* c : toClose) {
         auto it = users.find(c);
         if (it != users.end()) it->second.closing = true;
@@ -300,7 +300,7 @@ struct Server::Impl {
     auto it = users.find(&conn);
     if (it == users.end()) return true;
     User& u = it->second;
-    if (u.closing || toClose.count(&conn)) return false;  // vec se zatvara, ignorisi
+    if (u.closing || toClose.count(&conn)) return false;  // already closing, ignore
     u.lastSeen = Clock::now();
 
     proto::Type type;
@@ -309,7 +309,7 @@ struct Server::Impl {
       return true;
     }
 
-    // Zvuk je najcesca poruka, pa nju obradjujemo prvu.
+    // Audio is the most common message, so we handle it first.
     if (type == proto::Type::Audio) return handleAudio(conn, u, data);
 
     if (type != proto::Type::Chat && !u.controlBucket.take()) {
@@ -345,7 +345,7 @@ struct Server::Impl {
       sendError(&conn, proto::ErrorCode::BadPacket);
       return true;
     }
-    if (u.loggedIn) return false;  // vec prijavljen, ignorisi
+    if (u.loggedIn) return false;  // already logged in, ignore
     if (m.version != proto::kVersion) {
       sendError(&conn, proto::ErrorCode::BadVersion);
       return true;
@@ -380,7 +380,7 @@ struct Server::Impl {
       sendError(&conn, proto::ErrorCode::BadPacket);
       return true;
     }
-    // Ping koji klijent javi samo prenosimo ostalima (ne moze biti veci od 60 s).
+    // We only pass on the ping the client reports (it cannot be more than 60 s).
     u.pingMs = m.lastRttMs > 60000 ? proto::kNoPing : m.lastRttMs;
     send(&conn, proto::encode(proto::Pong{m.token}));
     return false;
@@ -397,7 +397,7 @@ struct Server::Impl {
     if (it == channels.end()) {
       code = proto::JoinCode::NoSuchChannel;
     } else if (u.channel == m.channelId) {
-      code = proto::JoinCode::Ok;  // vec je tu
+      code = proto::JoinCode::Ok;  // already there
     } else if (!it->second.cfg.password.empty() && it->second.cfg.password != m.password) {
       code = proto::JoinCode::WrongPassword;
     } else if (it->second.members.size() >= it->second.cfg.maxUsers) {
@@ -444,7 +444,7 @@ struct Server::Impl {
       sendError(&conn, proto::ErrorCode::RateLimited);
       return false;
     }
-    // Prazne poruke ignorisemo, preduge skratimo.
+    // Empty messages are ignored, too long ones are shortened.
     if (m.text.empty()) return false;
     if (m.text.size() > proto::kMaxChat) {
       m.text.resize(proto::kMaxChat);
@@ -455,7 +455,7 @@ struct Server::Impl {
     out.sender = u.id;
     out.senderName = u.name;
     out.text = m.text;
-    sendToChannel(u.channel, proto::encode(out));  // i posiljaocu, kao potvrda
+    sendToChannel(u.channel, proto::encode(out));  // also to the sender, as confirmation
     return false;
   }
 
@@ -474,8 +474,8 @@ struct Server::Impl {
   }
 
   bool handleAudio(Conn& conn, User& u, const std::string& data) {
-    // Zvuk bez prijave ili kanala samo tiho bacamo: klijent je mozda
-    // upravo izasao iz kanala, a paketi su jos bili na putu.
+    // Audio without login or channel is silently dropped: the client may have
+    // just left the channel while packets were still on the way.
     if (!u.loggedIn || u.channel == 0) return false;
     if (!u.audioBucket.take()) return false;
 
@@ -485,21 +485,21 @@ struct Server::Impl {
       return true;
     }
 
-    // Server NE dekodira zvuk. Samo doda ko je poslao i proslijedi dalje.
-    // ID posiljaoca upisuje server, klijent ga ne moze lazirati.
+    // The server does NOT decode audio. It only adds who sent it and passes it on.
+    // The server writes the sender ID, so a client cannot fake it.
     std::string out = proto::encode(proto::AudioOut{u.id, m.seq, std::move(m.opus)});
     auto it = channels.find(static_cast<uint8_t>(u.channel));
     if (it == channels.end()) return false;
     for (Conn* member : it->second.members) {
       if (member == &conn) continue;
-      // Ko je ugasio zvucnike ne treba ni dobijati zvuk.
+      // Whoever is deafened does not need to receive audio.
       if (users.at(member).flags & proto::kFlagDeafened) continue;
       send(member, out);
     }
     return false;
   }
 
-  // ------------------------------------------------------------- rute -------
+  // --------------------------------------------------------------- routes ---
   void setupRoutes() {
     app.loglevel(crow::LogLevel::Warning);
 
@@ -557,7 +557,7 @@ bool Server::start() {
   impl_->runFuture = impl_->app.run_async();
   impl_->app.wait_for_server_start(std::chrono::milliseconds(5000));
 
-  // Ako se run_async vec zavrsio, znaci da nije uspio (npr. port zauzet).
+  // If run_async has already finished, it failed (for example, port in use).
   if (impl_->runFuture.wait_for(std::chrono::milliseconds(50)) == std::future_status::ready) {
     try {
       impl_->runFuture.get();
@@ -588,8 +588,8 @@ void Server::stop() {
   }
   if (impl_->janitor.joinable()) impl_->janitor.join();
 
-  // Prvo uredno zatvori sve veze (klijenti dobiju "server se gasi"), pa tek
-  // onda ugasi Crow. Inace Crow ne obrise konekcije koje su jos otvorene.
+  // First close all connections cleanly (clients get "server shutting down"), and
+  // only then stop Crow. Otherwise Crow does not delete connections that are still open.
   {
     std::lock_guard<std::mutex> lock(impl_->mtx);
     for (auto& kv : impl_->users) kv.first->close("server shutting down", crow::websocket::CloseStatusCode::EndpointGoingAway);

@@ -4,20 +4,20 @@
 
 namespace dormick {
 
-// Postavke klijenta koje se pamte izmedju pokretanja.
-// Cuvaju se kao obican tekstualni fajl "kljuc=vrijednost":
+// Client settings that are kept between runs.
+// Stored as a plain text file "key=value":
 //   Linux:   ~/.config/dormick/settings.txt
 //   Windows: %APPDATA%\dormick\settings.txt
 //   macOS:   ~/Library/Application Support/dormick/settings.txt
 struct Settings {
   std::string server = "localhost:3000";
   std::string name;
-  std::string inputDevice;    // ime uredjaja; prazno = podrazumijevani
+  std::string inputDevice;    // device name; empty = default
   std::string outputDevice;
   float vadThresholdDb = -45.0f;
   float inputGain = 1.0f;
   float outputVolume = 1.0f;
-  int theme = 0;              // 0 = svijetla, 1 = tamna
+  int theme = 0;              // 0 = light, 1 = dark
   bool micMuted = false;
   bool deafened = false;
 

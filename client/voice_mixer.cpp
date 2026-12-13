@@ -9,7 +9,7 @@
 namespace dormick {
 
 namespace {
-constexpr int kMaxLostInRow = 5;  // vise od 100 ms rupe -> tisina umjesto PLC-a
+constexpr int kMaxLostInRow = 5;  // more than 100 ms of gap -> silence instead of PLC
 }
 
 VoiceMixer::VoiceMixer(std::size_t jitterTarget) : jitterTarget_(jitterTarget) {}
@@ -31,7 +31,7 @@ void VoiceMixer::mix(float* out, std::size_t frames) {
     std::size_t written = 0;
     while (written < frames) {
       if (sp.pcmPos >= proto::kFrameSamples) {
-        // Treba nam novi okvir od 20 ms.
+        // We need a new 20 ms frame.
         std::string packet;
         JitterBuffer::Result r = sp.jitter.pop(packet);
         if (r == JitterBuffer::Result::Packet) {
@@ -44,7 +44,7 @@ void VoiceMixer::mix(float* out, std::size_t frames) {
         } else if (r == JitterBuffer::Result::Lost) {
           std::memset(sp.pcm, 0, sizeof(sp.pcm));
         } else {
-          break;  // Empty: ovaj govornik trenutno suti
+          break;  // Empty: this speaker is silent right now
         }
         sp.pcmPos = 0;
       }
@@ -55,7 +55,7 @@ void VoiceMixer::mix(float* out, std::size_t frames) {
     }
   }
 
-  // Glasnoca + ogranicenje na -1..1 (kad dvojica pricaju glasno, zbir moze preci 1).
+  // Volume + clamp to -1..1 (when two people speak loudly, the sum can go over 1).
   float vol = volume_.load();
   for (std::size_t i = 0; i < frames; i++) {
     float v = out[i] * vol;

@@ -1,15 +1,15 @@
-// Jitter buffer za jednog govornika.
+// Jitter buffer for one speaker.
 //
-// Paketi preko interneta ne stizu ravnomjerno: nekad dva odjednom, nekad
-// nijedan 40 ms. Zvucna kartica s druge strane trazi tacno jedan okvir svakih
-// 20 ms. Jitter buffer je mali red izmedju ta dva svijeta:
+// Packets over the internet do not arrive evenly: sometimes two at once,
+// sometimes none for 40 ms. The sound card on the other side needs exactly one
+// frame every 20 ms. The jitter buffer is a small queue between those two worlds:
 //
-//   - prije pocetka reprodukcije saceka "target" paketa (npr. 3 = 60 ms),
-//   - pakete slaze po rednom broju (seq), ne po redu dolaska,
-//   - ako paket fali, javlja "Lost" da bi Opus mogao izmisliti zamjenu (PLC),
-//   - ako se red isprazni, ponovo ceka "target" paketa (buffering).
+//   - before playback starts it waits for "target" packets (e.g. 3 = 60 ms),
+//   - it orders packets by sequence number (seq), not by arrival order,
+//   - if a packet is missing, it reports "Lost" so Opus can invent a replacement (PLC),
+//   - if the queue runs empty, it waits for "target" packets again (buffering).
 //
-// Klasa nije thread-safe; vlasnik (VoiceMixer) je cuva mutexom.
+// The class is not thread-safe; its owner (VoiceMixer) guards it with a mutex.
 
 #pragma once
 
@@ -23,19 +23,19 @@ namespace dormick {
 class JitterBuffer {
  public:
   enum class Result {
-    Packet,  // vracen je sljedeci paket
-    Lost,    // sljedeci paket nije stigao, ali iza njega ima paketa -> PLC
-    Empty,   // nema sta pustiti (tisina ili jos punimo bafer)
+    Packet,  // the next packet was returned
+    Lost,    // the next packet did not arrive, but later packets exist -> PLC
+    Empty,   // nothing to play (silence, or still filling the buffer)
   };
 
   struct Stats {
-    uint64_t received = 0;    // primljeni paketi
-    uint64_t played = 0;      // pusteni paketi
-    uint64_t lost = 0;        // paketi koji nikad nisu stigli
-    uint64_t late = 0;        // stigli prekasno (vec smo ih "izgubili")
-    uint64_t duplicate = 0;   // isti seq stigao dva puta
-    uint64_t overflow = 0;    // odbaceni jer je bafer bio prepun
-    uint64_t underruns = 0;   // koliko puta se bafer ispraznio usred govora
+    uint64_t received = 0;    // packets received
+    uint64_t played = 0;      // packets played
+    uint64_t lost = 0;        // packets that never arrived
+    uint64_t late = 0;        // arrived too late (already counted as "lost")
+    uint64_t duplicate = 0;   // the same seq arrived twice
+    uint64_t overflow = 0;    // dropped because the buffer was overfull
+    uint64_t underruns = 0;   // how many times the buffer ran empty in the middle of speech
   };
 
   explicit JitterBuffer(std::size_t target = 3, std::size_t maxSize = 25)
@@ -45,7 +45,7 @@ class JitterBuffer {
     stats_.received++;
     int64_t ext = extend(seq);
 
-    if (started_ && ext < next_) {  // za ovaj paket je prekasno
+    if (started_ && ext < next_) {  // too late for this packet
       stats_.late++;
       return;
     }
@@ -55,7 +55,7 @@ class JitterBuffer {
     }
     packets_.emplace(ext, std::move(payload));
 
-    // Previse paketa ceka: kasnjenje bi raslo bez kraja. Bacimo najstarije.
+    // Too many packets waiting: the delay would grow without end. Drop the oldest.
     if (packets_.size() > max_) {
       while (packets_.size() > target_) {
         packets_.erase(packets_.begin());
@@ -74,14 +74,14 @@ class JitterBuffer {
     }
 
     if (packets_.empty()) {
-      // Bafer prazan: ili je govornik prestao pricati, ili kasne paketi.
+      // Buffer empty: either the speaker stopped talking, or packets are late.
       buffering_ = true;
       if (hadPacket_) stats_.underruns++;
       hadPacket_ = false;
       return Result::Empty;
     }
 
-    // Rupa je predugacka (npr. govornik je dugo sutio) -> preskoci je.
+    // The gap is too long (e.g. the speaker was silent for a long time) -> skip it.
     if (packets_.begin()->first - next_ > static_cast<int64_t>(max_)) {
       next_ = packets_.begin()->first;
     }
@@ -113,8 +113,8 @@ class JitterBuffer {
   }
 
  private:
-  // seq je 16-bitni i nakon 65535 ponovo krece od 0. Pretvaramo ga u
-  // "prosireni" 64-bitni broj koji samo raste, da bi poredjenje radilo.
+  // seq is 16-bit and starts again at 0 after 65535. We turn it into an
+  // "unwrapped" 64-bit number that only grows, so comparisons work.
   int64_t extend(uint16_t seq) {
     if (!haveLast_) {
       haveLast_ = true;

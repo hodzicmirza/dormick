@@ -1,8 +1,8 @@
-name: Izgradnja i testovi
+name: Build and test
 
-# Svaki push: izgradnja, testovi i gotovi paketi (Artifacts).
-# Push taga v* (npr. v0.4.0): isto, plus GitHub Release sa paketima, koje
-# svako moze skinuti bez prijave na GitHub.
+# Every push: build, tests and ready packages (Artifacts).
+# Pushing a v* tag (e.g. v0.4.0): the same, plus a GitHub Release with the packages,
+# which anyone can download without logging in to GitHub.
 on:
   push:
     branches: ['**']
@@ -15,12 +15,12 @@ permissions:
 
 jobs:
   linux:
-    # Gradi se u Ubuntu 22.04 kontejneru: starija glibc znaci da program radi
-    # i na starijim sistemima (Debian 12, Ubuntu 22.04 i noviji).
+    # Built in an Ubuntu 22.04 container: an older glibc means the program runs
+    # on older systems too (Debian 12, Ubuntu 22.04 and newer).
     runs-on: ubuntu-24.04
     container: ubuntu:22.04
     steps:
-      - name: Biblioteke
+      - name: Dependencies
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
@@ -29,13 +29,13 @@ jobs:
             libssl-dev libopus-dev portaudio19-dev \
             libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl-dev
       - uses: actions/checkout@v5
-      - name: Konfiguracija
+      - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-      - name: Izgradnja
+      - name: Build
         run: cmake --build build
-      - name: Testovi
+      - name: Test
         run: ctest --test-dir build --output-on-failure
-      - name: Pakovanje
+      - name: Package
         run: |
           P=dormick-linux-x86_64
           mkdir -p pkg/$P/web
@@ -50,11 +50,11 @@ jobs:
           name: dormick-linux
           path: dormick-linux-x86_64.tar.gz
 
-  linux-sanitizeri:
+  linux-sanitizers:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - name: Biblioteke
+      - name: Dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build pkg-config libssl-dev libopus-dev
@@ -70,19 +70,19 @@ jobs:
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v5
-      - name: Konfiguracija
+      - name: Configure
         run: cmake -S . -B build
-      - name: Izgradnja
+      - name: Build
         run: cmake --build build --config Release --parallel
-      - name: Testovi
+      - name: Test
         run: ctest --test-dir build -C Release --output-on-failure
-      - name: Pakovanje
+      - name: Package
         shell: pwsh
         run: |
           $p = "dormick-windows-x64"
           New-Item -ItemType Directory -Force -Path "pkg/$p" | Out-Null
           Copy-Item build/Release/dormick.exe, build/Release/dormick_bot.exe, .github/release/README.txt "pkg/$p/"
-          # Visual C++ runtime uz program, da ne treba poseban instaler.
+          # The Visual C++ runtime ships with the program, so no separate installer is needed.
           foreach ($dll in "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll") {
             Copy-Item "C:/Windows/System32/$dll" "pkg/$p/"
           }
@@ -96,15 +96,15 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Alati
+      - name: Tools
         run: brew install ninja
-      - name: Konfiguracija
+      - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-      - name: Izgradnja
+      - name: Build
         run: cmake --build build
-      - name: Testovi
+      - name: Test
         run: ctest --test-dir build --output-on-failure
-      - name: Pakovanje
+      - name: Package
         run: |
           P=dormick-macos-arm64
           mkdir -p pkg/$P
@@ -117,9 +117,9 @@ jobs:
           path: dormick-macos-arm64.zip
 
   release:
-    # Samo za tag v*, i samo ako su svi buildovi i testovi prosli.
+    # Only for a v* tag, and only if all builds and tests passed.
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [linux, linux-sanitizeri, windows, macos]
+    needs: [linux, linux-sanitizers, windows, macos]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

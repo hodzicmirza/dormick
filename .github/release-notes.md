@@ -14,13 +14,6 @@ Unzip, start the app, enter the server address and a nickname, click
 - **Linux:** `sudo apt install libopus0 libportaudio2 libgl1`, then `./dormick`.
 - **Server:** the Linux package contains `dormick_server` (no extra dependencies),
   the systemd service and the web page. See
-  [docs/server-i-cloudflare.md](https://github.com/hodzicmirza/dormick/blob/main/docs/server-i-cloudflare.md).
+  [docs/server-and-cloudflare.md](https://github.com/hodzicmirza/dormick/blob/main/docs/server-and-cloudflare.md).
 
 The protocol version is 2: the server and the apps must be from the same release.
-
-### Bosanski
-
-Raspakuj, pokreni aplikaciju, upiši adresu servera i nadimak, klikni
-**Connect**, pa dupli klik na kanal. Linux paket sadrži i server
-(`dormick_server`) sa systemd servisom i web stranicom, pa ga na Debianu ne
-moraš graditi.

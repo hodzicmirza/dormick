@@ -1,21 +1,24 @@
-# Primjer konfiguracije Cloudflare tunela za Dormick.
-# Fajl ide u /etc/cloudflared/config.yml (ili ~/.cloudflared/config.yml).
+# Example Cloudflare Tunnel configuration for Dormick.
+# The file goes to /etc/cloudflared/config.yml (or ~/.cloudflared/config.yml).
 #
-# Zamijeni:
-#   TUNEL_ID               ID tunela (cloudflared tunnel list)
-#   dormick.tvojadomena.com svoju poddomenu
+# Replace:
+#   TUNNEL_ID            the tunnel ID (cloudflared tunnel list)
+#   dormick.example.com  your subdomain
 #
-# Cijela poddomena ide na jedan lokalni port. Dormick server na tom portu
-# sam razlikuje:
-#   https://dormick.tvojadomena.com/         -> web stranica
-#   wss://dormick.tvojadomena.com/ws         -> WebSocket za klijente
-#   https://dormick.tvojadomena.com/health   -> status servera
+# The whole subdomain goes to one local port. The Dormick server on that port
+# tells the requests apart by itself:
+#   https://dormick.example.com/         -> web page
+#   wss://dormick.example.com/ws         -> WebSocket for clients
+#   https://dormick.example.com/health   -> server status
+#
+# If you already have a tunnel, only add the "hostname" rule below to its
+# existing ingress list (above the final http_status:404 line).
 
-tunnel: TUNEL_ID
-credentials-file: /etc/cloudflared/TUNEL_ID.json
+tunnel: TUNNEL_ID
+credentials-file: /etc/cloudflared/TUNNEL_ID.json
 
 ingress:
-  - hostname: dormick.tvojadomena.com
+  - hostname: dormick.example.com
     service: http://127.0.0.1:3000
-    # WebSocket ne treba nikakvu posebnu opciju: cloudflared ga sam prepozna.
+    # WebSocket needs no special option: cloudflared recognizes it by itself.
   - service: http_status:404

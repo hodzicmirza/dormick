@@ -1,5 +1,5 @@
-// Integracioni testovi: pravi server (na slucajnom portu) + pravi klijenti
-// preko pravog WebSocket-a. Testira cijeli put poruke: klijent -> server -> klijent.
+// Integration tests: a real server (on a random port) + real clients
+// over a real WebSocket. Tests the whole path of a message: client -> server -> client.
 
 #include <ixwebsocket/IXHttpClient.h>
 #include <ixwebsocket/IXWebSocket.h>
@@ -23,7 +23,7 @@ using namespace std::chrono_literals;
 
 namespace {
 
-// Ceka dok uslov ne postane tacan (najvise "timeout").
+// Waits until the condition is true (at most "timeout").
 template <typename F>
 bool waitFor(F cond, std::chrono::milliseconds timeout = 3000ms) {
   auto end = std::chrono::steady_clock::now() + timeout;
@@ -36,13 +36,13 @@ bool waitFor(F cond, std::chrono::milliseconds timeout = 3000ms) {
 
 ServerConfig testConfig() {
   ServerConfig cfg;
-  cfg.port = 0;  // bilo koji slobodan port
+  cfg.port = 0;  // any free port
   cfg.quiet = true;
   cfg.serverName = "Test server";
   cfg.channels = {
-      {1, "Glavni", "", 50},
-      {2, "Igrice", "", 50},
-      {3, "Tajni", "lozinka", 50},
+      {1, "General", "", 50},
+      {2, "Games", "", 50},
+      {3, "Private", "password", 50},
       {4, "Mali", "", 1},
   };
   return cfg;
@@ -50,7 +50,7 @@ ServerConfig testConfig() {
 
 std::string urlFor(const Server& s) { return "ws://127.0.0.1:" + std::to_string(s.port()) + "/ws"; }
 
-// Klijent za testove: ClientCore + brojac primljenih zvucnih paketa.
+// Client for tests: ClientCore + a counter of received audio packets.
 struct TestClient {
   ClientCore core;
   std::mutex m;
@@ -82,8 +82,8 @@ struct TestClient {
   }
 };
 
-// Vraca KOPIJU kanala (id 0 ako ne postoji). Pokazivac u snapshot() bi
-// pokazivao u privremeni objekat koji odmah nestaje.
+// Returns a COPY of the channel (id 0 if it does not exist). A pointer into snapshot() would
+// point into a temporary object that disappears right away.
 proto::ChannelInfo findChannel(const Snapshot& s, int id) {
   for (const auto& c : s.channels) {
     if (c.id == id) return c;
@@ -91,7 +91,7 @@ proto::ChannelInfo findChannel(const Snapshot& s, int id) {
   return proto::ChannelInfo{};
 }
 
-// Sirovi WebSocket, za slanje neispravnih poruka mimo ClientCore-a.
+// A raw WebSocket, for sending invalid messages around ClientCore.
 struct RawClient {
   ix::WebSocket ws;
   std::atomic<bool> open{false};
@@ -127,7 +127,7 @@ struct RawClient {
 
 }  // namespace
 
-TEST(prijava_i_stanje) {
+TEST(login_and_state) {
   Server server(testConfig());
   REQUIRE(server.start());
   TestClient a;
@@ -141,7 +141,7 @@ TEST(prijava_i_stanje) {
   CHECK_EQ(server.userCount(), 1u);
 }
 
-TEST(ime_zauzeto_bez_obzira_na_velika_slova) {
+TEST(name_taken_ignores_case) {
   Server server(testConfig());
   REQUIRE(server.start());
   TestClient a, b;
@@ -152,14 +152,14 @@ TEST(ime_zauzeto_bez_obzira_na_velika_slova) {
   CHECK_EQ(server.userCount(), 1u);
 }
 
-TEST(neispravno_ime_odbija_vec_klijent) {
+TEST(client_rejects_invalid_name) {
   TestClient a;
   a.core.connect("ws://127.0.0.1:1/ws", "  ");
   CHECK(a.core.state() == ConnState::Disconnected);
   CHECK(!a.core.snapshot().lastError.empty());
 }
 
-TEST(server_odbija_neispravno_ime) {
+TEST(server_rejects_invalid_name) {
   Server server(testConfig());
   REQUIRE(server.start());
   RawClient raw(urlFor(server));
@@ -168,7 +168,7 @@ TEST(server_odbija_neispravno_ime) {
   CHECK(waitFor([&] { return raw.closed.load(); }));
 }
 
-TEST(pogresna_verzija_protokola) {
+TEST(wrong_protocol_version) {
   Server server(testConfig());
   REQUIRE(server.start());
   RawClient raw(urlFor(server));
@@ -177,7 +177,7 @@ TEST(pogresna_verzija_protokola) {
   CHECK(waitFor([&] { return raw.closed.load(); }));
 }
 
-TEST(ulazak_u_kanal_i_chat) {
+TEST(join_channel_and_chat) {
   Server server(testConfig());
   REQUIRE(server.start());
   TestClient a, b, c;
@@ -188,37 +188,37 @@ TEST(ulazak_u_kanal_i_chat) {
   REQUIRE(b.joinAndWait(1));
   REQUIRE(c.joinAndWait(2));
 
-  // Svi vide da su Ana i Bojan u kanalu 1.
+  // Everyone sees that Ana and Bojan are in channel 1.
   CHECK(waitFor([&] {
     auto ch = findChannel(c.core.snapshot(), 1);
     return ch.id && ch.users.size() == 2;
   }));
   CHECK(a.chatContains("Bojan joined the channel"));
 
-  a.core.sendChat("zdravo svima, šta ima?");
-  CHECK(waitFor([&] { return b.chatContains("zdravo svima, šta ima?"); }));
-  CHECK(waitFor([&] { return a.chatContains("zdravo svima, šta ima?"); }));  // i posiljalac dobije
+  a.core.sendChat("hello everyone, how are you?");
+  CHECK(waitFor([&] { return b.chatContains("hello everyone, how are you?"); }));
+  CHECK(waitFor([&] { return a.chatContains("hello everyone, how are you?"); }));  // the sender gets it too
   std::this_thread::sleep_for(100ms);
-  CHECK(!c.chatContains("zdravo svima"));  // Cedo je u drugom kanalu
+  CHECK(!c.chatContains("hello everyone"));  // Cedo is in another channel
 
-  // Ime posiljaoca stize uz poruku.
+  // The sender's name comes with the message.
   bool found = false;
   for (const auto& l : b.core.chatLines()) {
-    if (l.text == "zdravo svima, šta ima?" && l.who == "Ana") found = true;
+    if (l.text == "hello everyone, how are you?" && l.who == "Ana") found = true;
   }
   CHECK(found);
 }
 
-TEST(chat_bez_kanala_se_ne_salje) {
+TEST(chat_without_channel_not_sent) {
   Server server(testConfig());
   REQUIRE(server.start());
   TestClient a;
   REQUIRE(a.connect(server, "Ana"));
-  a.core.sendChat("ima li koga");
+  a.core.sendChat("anyone here?");
   CHECK(a.chatContains("Join a voice channel first"));
 }
 
-TEST(zvuk_ide_samo_drugima_u_istom_kanalu) {
+TEST(audio_goes_only_to_others_in_channel) {
   Server server(testConfig());
   REQUIRE(server.start());
   TestClient a, b, c;
@@ -235,18 +235,18 @@ TEST(zvuk_ide_samo_drugima_u_istom_kanalu) {
   }
   CHECK(waitFor([&] { return b.audioCount() == 10; }));
   std::this_thread::sleep_for(100ms);
-  CHECK_EQ(a.audioCount(), 0u);  // ne dobijas svoj glas nazad
-  CHECK_EQ(c.audioCount(), 0u);  // drugi kanal ne cuje
+  CHECK_EQ(a.audioCount(), 0u);  // you do not get your own voice back
+  CHECK_EQ(c.audioCount(), 0u);  // the other channel does not hear it
 
   std::lock_guard<std::mutex> lock(b.m);
   REQUIRE(b.audio.size() == 10);
-  CHECK_EQ(b.audio[0].sender, anaId);  // server je upisao ko prica
+  CHECK_EQ(b.audio[0].sender, anaId);  // the server wrote who is speaking
   CHECK_EQ(b.audio[0].seq, 100);
   CHECK_EQ(b.audio[9].seq, 109);
   CHECK_EQ(b.audio[3].opus, std::string(60, static_cast<char>(103)));
 }
 
-TEST(zvuk_bez_kanala_se_ne_salje) {
+TEST(audio_without_channel_not_sent) {
   Server server(testConfig());
   REQUIRE(server.start());
   TestClient a;
@@ -254,7 +254,7 @@ TEST(zvuk_bez_kanala_se_ne_salje) {
   CHECK(!a.core.sendAudio(1, "abc"));
 }
 
-TEST(ugaseni_zvucnici_ne_dobijaju_zvuk) {
+TEST(deafened_users_get_no_audio) {
   Server server(testConfig());
   REQUIRE(server.start());
   TestClient a, b;
@@ -264,7 +264,7 @@ TEST(ugaseni_zvucnici_ne_dobijaju_zvuk) {
   REQUIRE(b.joinAndWait(1));
   b.core.setFlags(proto::kFlagDeafened);
   uint16_t bId = b.core.snapshot().myId;
-  // Ana vidi da je Bojan ugasio zvucnike.
+  // Ana sees that Bojan is deafened.
   CHECK(waitFor([&] {
     auto ch = findChannel(a.core.snapshot(), 1);
     if (!ch.id) return false;
@@ -273,32 +273,32 @@ TEST(ugaseni_zvucnici_ne_dobijaju_zvuk) {
     }
     return false;
   }));
-  for (uint16_t s = 0; s < 5; s++) a.core.sendAudio(s, "zvuk");
+  for (uint16_t s = 0; s < 5; s++) a.core.sendAudio(s, "audio");
   std::this_thread::sleep_for(200ms);
   CHECK_EQ(b.audioCount(), 0u);
 }
 
-TEST(kanal_sa_lozinkom) {
+TEST(password_channel) {
   Server server(testConfig());
   REQUIRE(server.start());
   TestClient a;
   REQUIRE(a.connect(server, "Ana"));
-  a.core.join(3, "pogresna");
+  a.core.join(3, "wrong");
   CHECK(waitFor([&] { return a.chatContains("Wrong password"); }));
   CHECK_EQ(a.core.channel(), 0);
-  CHECK(a.joinAndWait(3, "lozinka"));
+  CHECK(a.joinAndWait(3, "password"));
   auto ch = findChannel(a.core.snapshot(), 3);
   REQUIRE(ch.id != 0);
   CHECK(ch.hasPassword);
 }
 
-TEST(pun_kanal_i_nepostojeci_kanal) {
+TEST(full_and_missing_channel) {
   Server server(testConfig());
   REQUIRE(server.start());
   TestClient a, b;
   REQUIRE(a.connect(server, "Ana"));
   REQUIRE(b.connect(server, "Bojan"));
-  REQUIRE(a.joinAndWait(4));  // kanal 4 prima samo jednog
+  REQUIRE(a.joinAndWait(4));  // channel 4 takes only one user
   b.core.join(4);
   CHECK(waitFor([&] { return b.chatContains("The channel is full"); }));
   b.core.join(200);
@@ -306,7 +306,7 @@ TEST(pun_kanal_i_nepostojeci_kanal) {
   CHECK_EQ(b.core.channel(), 0);
 }
 
-TEST(prelazak_iz_kanala_u_kanal_i_izlazak) {
+TEST(switch_channels_and_leave) {
   Server server(testConfig());
   REQUIRE(server.start());
   TestClient a, b;
@@ -327,7 +327,7 @@ TEST(prelazak_iz_kanala_u_kanal_i_izlazak) {
   CHECK(waitFor([&] { return b.core.snapshot().lobby.size() == 1; }));
 }
 
-TEST(roster_javlja_ko_je_u_mom_kanalu) {
+TEST(roster_reports_my_channel) {
   Server server(testConfig());
   REQUIRE(server.start());
   TestClient a, b;
@@ -353,7 +353,7 @@ TEST(roster_javlja_ko_je_u_mom_kanalu) {
   }));
 }
 
-TEST(odspajanje_azurira_ostale) {
+TEST(disconnect_updates_others) {
   Server server(testConfig());
   REQUIRE(server.start());
   TestClient a;
@@ -362,28 +362,28 @@ TEST(odspajanje_azurira_ostale) {
   REQUIRE(b->connect(server, "Bojan"));
   REQUIRE(a.joinAndWait(1));
   REQUIRE(b->joinAndWait(1));
-  b.reset();  // Bojan zatvara program
+  b.reset();  // Bojan closes the program
   CHECK(waitFor([&] {
     auto ch = findChannel(a.core.snapshot(), 1);
     return ch.id && ch.users.size() == 1;
   }));
   CHECK(waitFor([&] { return server.userCount() == 1; }));
-  // Ime je ponovo slobodno.
+  // The name is free again.
   TestClient b2;
   CHECK(b2.connect(server, "Bojan"));
 }
 
-TEST(ping_mjeri_kasnjenje) {
+TEST(ping_measures_latency) {
   Server server(testConfig());
   REQUIRE(server.start());
   TestClient a;
   REQUIRE(a.connect(server, "Ana"));
   a.core.tick();
   CHECK(waitFor([&] { return a.core.snapshot().pingMs >= 0; }));
-  std::cout << "  ping na localhost: " << a.core.snapshot().pingMs << " ms" << std::endl;
+  std::cout << "  ping on localhost: " << a.core.snapshot().pingMs << " ms" << std::endl;
 }
 
-TEST(komanda_prije_prijave) {
+TEST(command_before_login) {
   Server server(testConfig());
   REQUIRE(server.start());
   RawClient raw(urlFor(server));
@@ -392,36 +392,36 @@ TEST(komanda_prije_prijave) {
   CHECK(waitFor([&] { return raw.closed.load(); }));
 }
 
-TEST(smece_ne_srusi_server) {
+TEST(garbage_does_not_crash_server) {
   Server server(testConfig());
   REQUIRE(server.start());
   {
     RawClient raw(urlFor(server));
-    raw.ws.sendText("ovo nije binarna poruka");
+    raw.ws.sendText("this is not a binary message");
     CHECK(waitFor([&] { return raw.closed.load(); }));
   }
   {
     RawClient raw(urlFor(server));
-    raw.ws.sendBinary(std::string("\x83\xff\xff\xff", 4));  // klijent salje "State"?!
+    raw.ws.sendBinary(std::string("\x83\xff\xff\xff", 4));  // a client sends "State"?!
     CHECK(waitFor([&] { return raw.closed.load(); }));
   }
   {
     RawClient raw(urlFor(server));
-    raw.ws.sendBinary(std::string(10000, 'a'));  // preko ogranicenja velicine
+    raw.ws.sendBinary(std::string(10000, 'a'));  // over the size limit
     CHECK(waitFor([&] { return raw.closed.load(); }));
   }
   {
     RawClient raw(urlFor(server));
-    raw.ws.sendBinary(std::string("\x01", 1));  // skracen Hello
+    raw.ws.sendBinary(std::string("\x01", 1));  // truncated Hello
     CHECK(waitFor([&] { return raw.closed.load(); }));
   }
-  // Server i dalje normalno radi.
+  // The server still works normally.
   TestClient a;
   CHECK(a.connect(server, "Ana"));
   CHECK_EQ(server.userCount(), 1u);
 }
 
-TEST(previse_chat_poruka) {
+TEST(chat_rate_limit) {
   Server server(testConfig());
   REQUIRE(server.start());
   TestClient a;
@@ -429,17 +429,17 @@ TEST(previse_chat_poruka) {
   REQUIRE(a.joinAndWait(1));
   for (int i = 0; i < 20; i++) a.core.sendChat("spam " + std::to_string(i));
   CHECK(waitFor([&] { return a.chatContains("too fast"); }));
-  // Veza ostaje otvorena, samo su visak poruke odbacene.
+  // The connection stays open, only the extra messages are dropped.
   CHECK(a.core.state() == ConnState::Connected);
   int received = 0;
   for (const auto& l : a.core.chatLines()) {
     if (l.text.rfind("spam ", 0) == 0) received++;
   }
-  std::cout << "  od 20 poruka proslo: " << received << std::endl;
+  std::cout << "  messages that got through out of 20: " << received << std::endl;
   CHECK(received >= 5 && received < 20);
 }
 
-TEST(server_pun) {
+TEST(server_full) {
   ServerConfig cfg = testConfig();
   cfg.maxUsers = 2;
   Server server(cfg);
@@ -452,8 +452,8 @@ TEST(server_pun) {
   CHECK_EQ(c.core.snapshot().lastError, proto::errorText(proto::ErrorCode::ServerFull));
 }
 
-TEST(ping_svakog_korisnika) {
-  // Svaki klijent javlja svoj ping, a server ga salje svima (ovdje svakih 300 ms).
+TEST(ping_of_every_user) {
+  // Each client reports its ping, and the server sends it to everyone (here every 300 ms).
   ServerConfig cfg = testConfig();
   cfg.pingBroadcastMs = 300;
   Server server(cfg);
@@ -464,7 +464,7 @@ TEST(ping_svakog_korisnika) {
   uint16_t aId = a.core.snapshot().myId;
   uint16_t bId = b.core.snapshot().myId;
 
-  // Prvi tick izmjeri ping, drugi (2 s kasnije) ga javi serveru.
+  // The first tick measures the ping, the second (2 s later) reports it to the server.
   auto start = std::chrono::steady_clock::now();
   bool ok = false;
   while (std::chrono::steady_clock::now() - start < 8s) {
@@ -484,13 +484,13 @@ TEST(ping_svakog_korisnika) {
   CHECK(sa.pings.count(bId) == 1);
   if (sa.pings.count(bId)) CHECK(sa.pings.at(bId) >= 0 && sa.pings.at(bId) < 1000);
 
-  // Kad Bojan ode, nestane i njegov ping.
+  // When Bojan leaves, his ping disappears too.
   b.core.disconnect();
   CHECK(waitFor([&] { return a.core.snapshot().pings.count(bId) == 0; }, 3000ms));
 }
 
-TEST(neaktivna_veza_se_zatvara) {
-  // Klijent se prijavi i onda "nestane" (ne salje ni ping). Server ga mora izbaciti.
+TEST(idle_connection_closed) {
+  // A client logs in and then "disappears" (does not even ping). The server must remove it.
   ServerConfig cfg = testConfig();
   cfg.idleTimeoutSec = 1;
   Server server(cfg);
@@ -501,21 +501,21 @@ TEST(neaktivna_veza_se_zatvara) {
   CHECK(waitFor([&] { return ghost.closed.load(); }, 5000ms));
   CHECK(waitFor([&] { return server.userCount() == 0; }));
 
-  // Pravi klijent salje ping svake 2 s; sa timeoutom od 3 s mora ostati spojen.
+  // A real client pings every 2 s; with a 3 s timeout it must stay connected.
   ServerConfig cfg2 = testConfig();
   cfg2.idleTimeoutSec = 3;
   Server server2(cfg2);
   REQUIRE(server2.start());
   TestClient a;
   REQUIRE(a.connect(server2, "Ana"));
-  for (int i = 0; i < 50; i++) {  // 5 sekundi
+  for (int i = 0; i < 50; i++) {  // 5 seconds
     a.core.tick();
     std::this_thread::sleep_for(100ms);
   }
   CHECK(a.core.state() == ConnState::Connected);
 }
 
-TEST(port_zauzet) {
+TEST(port_in_use) {
   Server first(testConfig());
   REQUIRE(first.start());
   ServerConfig cfg = testConfig();
@@ -524,7 +524,7 @@ TEST(port_zauzet) {
   CHECK(!second.start());
 }
 
-TEST(http_stranica_i_health) {
+TEST(http_page_and_health) {
   Server server(testConfig());
   REQUIRE(server.start());
   ix::HttpClient http;
@@ -539,20 +539,20 @@ TEST(http_stranica_i_health) {
   CHECK_EQ(res->statusCode, 200);
   CHECK(res->body.find("\"status\":\"ok\"") != std::string::npos);
 
-  res = http.get(base + "/nepostoji.html", args);
+  res = http.get(base + "/missing.html", args);
   CHECK_EQ(res->statusCode, 404);
 }
 
-TEST(mnogo_klijenata_istovremeno) {
-  // 15 klijenata u istom kanalu, svaki posalje 40 paketa u isto vrijeme.
-  // Svaki mora dobiti tacno 14 * 40 paketa: nista izgubljeno, nista duplo.
+TEST(many_clients_at_once) {
+  // 15 clients in the same channel, each sends 40 packets at the same time.
+  // Each must get exactly 14 * 40 packets: nothing lost, nothing duplicated.
   Server server(testConfig());
   REQUIRE(server.start());
   const int N = 15, P = 40;
   std::vector<std::unique_ptr<TestClient>> clients;
   for (int i = 0; i < N; i++) {
     clients.emplace_back(new TestClient());
-    REQUIRE(clients.back()->connect(server, "korisnik" + std::to_string(i)));
+    REQUIRE(clients.back()->connect(server, "user" + std::to_string(i)));
     REQUIRE(clients.back()->joinAndWait(1));
   }
   CHECK(waitFor([&] {
@@ -579,12 +579,12 @@ TEST(mnogo_klijenata_istovremeno) {
   }, 10000ms);
   CHECK(all);
   if (!all) {
-    for (auto& c : clients) std::cout << "  primljeno: " << c->audioCount() << std::endl;
+    for (auto& c : clients) std::cout << "  received: " << c->audioCount() << std::endl;
   }
 }
 
-TEST(cijeli_put_zvuka_opus_kroz_server) {
-  // Ana "prica" (sinusni ton), sve ide kroz Opus i server, Bojanov mikser ga pusti.
+TEST(full_audio_path_through_server) {
+  // Ana "speaks" (a sine tone), everything goes through Opus and the server, Bojan's mixer plays it.
   Server server(testConfig());
   REQUIRE(server.start());
   TestClient a, b;
@@ -612,7 +612,7 @@ TEST(cijeli_put_zvuka_opus_kroz_server) {
   std::vector<float> out(960 * 20);
   mixer.mix(out.data(), out.size());
   float level = levelDb(out.data() + 960 * 2, 960 * 15);
-  std::cout << "  nivo kod Bojana: " << level << " dB" << std::endl;
+  std::cout << "  level at Bojan: " << level << " dB" << std::endl;
   CHECK(level > -15.0f);
   auto talking = mixer.talking();
   REQUIRE(talking.size() == 1);

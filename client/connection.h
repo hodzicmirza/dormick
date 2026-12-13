@@ -10,8 +10,8 @@ class WebSocket;
 
 namespace dormick {
 
-// Tanak omotac oko IXWebSocket-a. Sve povratne funkcije se pozivaju iz
-// IXWebSocket-ove pozadinske niti, ne iz GUI niti.
+// A thin wrapper around IXWebSocket. All callbacks are called from
+// IXWebSocket's background thread, not from the GUI thread.
 class Connection {
  public:
   using OpenFn = std::function<void()>;
@@ -23,10 +23,10 @@ class Connection {
 
   void setHandlers(OpenFn onOpen, MessageFn onMessage, CloseFn onClose);
 
-  // Pokrece spajanje u pozadini i odmah se vraca.
+  // Starts connecting in the background and returns right away.
   void open(const std::string& url);
-  // Zatvara vezu i ceka da se pozadinska nit zavrsi.
-  // Ne smije se zvati iz povratne funkcije!
+  // Closes the connection and waits for the background thread to finish.
+  // Must not be called from a callback!
   void close();
 
   bool send(const std::string& binary);
@@ -39,7 +39,7 @@ class Connection {
   CloseFn onClose_;
 };
 
-// Mrezni podsistem (bitno samo na Windowsu, ali je bezopasno svugdje).
+// Network subsystem (matters only on Windows, but harmless everywhere).
 void initNetworking();
 void shutdownNetworking();
 

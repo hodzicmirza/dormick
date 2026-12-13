@@ -16,8 +16,8 @@ constexpr ImU32 rgb(uint32_t hex) {
   return IM_COL32((hex >> 16) & 0xFF, (hex >> 8) & 0xFF, hex & 0xFF, 0xFF);
 }
 
-// Svijetlo crvena tema: klasican izgled desktop programa iz 2000-ih
-// (ispupcena dugmad, udubljeni bijeli paneli), ali u rozo-crvenim tonovima.
+// Light red theme: the classic look of desktop programs from the 2000s
+// (raised buttons, sunken white panels), but in pink-red tones.
 Palette lightPalette() {
   Palette p;
   p.face = rgb(0xf4e1e1);
@@ -43,7 +43,7 @@ Palette lightPalette() {
   return p;
 }
 
-// Tamna varijanta istog rasporeda, sa istim crvenim akcentom.
+// Dark variant of the same layout, with the same red accent.
 Palette darkPalette() {
   Palette p;
   p.face = rgb(0x2c2425);
@@ -77,7 +77,7 @@ bool contains(const std::vector<uint16_t>& v, uint16_t x) { return std::find(v.b
 
 ImVec2 textSize(ImFont* f, const char* t) { return f->CalcTextSizeA(f->FontSize, FLT_MAX, 0.0f, t); }
 
-// Natpis iznad polja u prozorima ("Server address:").
+// Label above a field in windows ("Server address:").
 void label(ImU32 color, const char* text) {
   ImGui::PushStyleColor(ImGuiCol_Text, color);
   ImGui::TextUnformatted(text);
@@ -180,14 +180,14 @@ void App::requestJoin(const proto::ChannelInfo& ch) {
   }
 }
 
-// ----------------------------------------------------------------- tema --
+// ---------------------------------------------------------------- theme --
 
 void App::applyTheme() {
   pal_ = settings_.theme == 1 ? darkPalette() : lightPalette();
 
   ImGuiStyle& st = ImGui::GetStyle();
   st = ImGuiStyle();
-  // Klasican izgled: bez zaobljenih uglova, tanke ivice svuda.
+  // Classic look: no rounded corners, thin borders everywhere.
   st.WindowRounding = 0;
   st.ChildRounding = 0;
   st.FrameRounding = 0;
@@ -252,9 +252,9 @@ void App::applyTheme() {
   st.ScaleAllSizes(fonts_.scale);
 }
 
-// -------------------------------------------------------- pomocne crtanje --
+// ------------------------------------------------------ drawing helpers --
 
-// 3D ivica: ispupceno (svijetlo gore-lijevo, tamno dolje-desno) ili udubljeno.
+// 3D border: raised (light top-left, dark bottom-right) or sunken.
 void App::bevel(ImDrawList* dl, ImVec2 a, ImVec2 b, bool raised) const {
   ImU32 tl = raised ? pal_.hi : pal_.shadow;
   ImU32 br = raised ? pal_.shadow : pal_.hi;
@@ -265,8 +265,8 @@ void App::bevel(ImDrawList* dl, ImVec2 a, ImVec2 b, bool raised) const {
   dl->AddLine(ImVec2(x1, y1), ImVec2(x0, y1), br);
 }
 
-// Dugme na traci sa alatima: samo ikonica. Ispupci se kad je mis iznad, a
-// izgleda utisnuto dok je ukljuceno (npr. ugasen mikrofon).
+// Toolbar button: icon only. It is raised when the mouse is over it, and
+// looks pressed in while it is on (e.g. muted microphone).
 bool App::toolButton(const char* id, const char* icon, const char* tooltip, ImU32 color, bool pressed, bool slashed,
                      bool enabled) {
   float sz = px(30);
@@ -309,7 +309,7 @@ void App::toolSeparator() {
   ImGui::SameLine(0, px(6));
 }
 
-// Jedan red u info panelu: "Ping:      23 ms".
+// One row in the info panel: "Ping:      23 ms".
 void App::infoRow(const char* name, const char* value, ImU32 color) {
   ImGui::PushStyleColor(ImGuiCol_Text, pal_.dim);
   ImGui::TextUnformatted(name);
@@ -328,7 +328,7 @@ ImU32 App::pingColor(int ms) const {
 }
 
 int App::pingOf(const Snapshot& s, uint16_t id) const {
-  if (id == s.myId) return s.pingMs;  // svoj ping mjerimo sami, svjeziji je
+  if (id == s.myId) return s.pingMs;  // we measure our own ping, it is fresher
   auto it = s.pings.find(id);
   return it == s.pings.end() ? -1 : it->second;
 }
@@ -375,7 +375,7 @@ void App::frame() {
   Snapshot s = core_.snapshot();
   talking_ = mixer_.talking();
 
-  // Kad se spojimo, prozor za spajanje se sam zatvori; kad veza pukne, otvori se.
+  // When we connect, the connect window closes by itself; when the connection drops, it opens.
   if (s.state == ConnState::Connected && prevState_ != ConnState::Connected) {
     showConnect_ = false;
     sel_ = Sel::Server;
@@ -395,7 +395,7 @@ void App::frame() {
   ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
                            ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoScrollWithMouse |
                            ImGuiWindowFlags_MenuBar;
-  // Padding vazi samo za glavni prozor; tooltipovi i meniji zadrzavaju svoj.
+  // Padding applies only to the main window; tooltips and menus keep their own.
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(px(5), px(4)));
   ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
   ImGui::Begin("##root", nullptr, flags);
@@ -405,7 +405,7 @@ void App::frame() {
   ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(px(5), px(5)));
   drawToolbar(s);
 
-  // Raspored: gore stablo i info panel, ispod log sa chatom, skroz dolje statusna traka.
+  // Layout: tree and info panel at the top, the log with chat below, the status bar at the very bottom.
   ImVec2 avail = ImGui::GetContentRegionAvail();
   float gap = px(5);
   float statusH = px(22);
@@ -462,7 +462,7 @@ void App::frame() {
   if (showAbout_) drawAboutWindow();
 }
 
-// ------------------------------------------------------------------ meni --
+// ----------------------------------------------------------------- menu --
 
 void App::drawMenuBar(const Snapshot& s) {
   if (!ImGui::BeginMenuBar()) return;
@@ -502,13 +502,13 @@ void App::drawMenuBar(const Snapshot& s) {
   ImGui::EndMenuBar();
 }
 
-// -------------------------------------------------------- traka sa alatima --
+// -------------------------------------------------------------- toolbar --
 
 void App::drawToolbar(const Snapshot& s) {
   ImDrawList* dl = ImGui::GetWindowDrawList();
   ImVec2 p = ImGui::GetCursorScreenPos();
   float w = ImGui::GetContentRegionAvail().x;
-  // Linija ispod menija (udubljena), kao u starim programima.
+  // Line under the menu (sunken), like in old programs.
   bevel(dl, ImVec2(p.x - px(5), p.y - px(3)), ImVec2(p.x + w + px(5), p.y - px(1)), false);
 
   bool connected = s.state == ConnState::Connected;
@@ -553,7 +553,7 @@ void App::drawToolbar(const Snapshot& s) {
   if (toolButton("##about", ICON_INFO, "About Dormick", pal_.text, showAbout_)) showAbout_ = !showAbout_;
   ImGui::PopStyleVar();
 
-  // Desno: mala lampica koja svijetli dok tvoj glas ide na server.
+  // Right: a small light that is on while your voice is going to the server.
   bool speaking = connected && s.channel != 0 && audio_.transmitting.load();
   ImFont* f = fonts_.small;
   const char* txt = speaking ? "Transmitting" : (connected ? (s.channel ? "Voice ready" : "Not in a channel") : "Offline");
@@ -567,7 +567,7 @@ void App::drawToolbar(const Snapshot& s) {
   ImGui::SetCursorScreenPos(ImVec2(p.x, p.y + px(34)));
 }
 
-// ----------------------------------------------------------------- stablo --
+// ----------------------------------------------------------------- tree --
 
 void App::drawTreeRow(int level, bool last, const char* icon, ImU32 iconCol, const std::string& text,
                       const char* extra, bool bold, bool selected, int pingMs, uint8_t flags, bool* clicked,
@@ -581,7 +581,7 @@ void App::drawTreeRow(int level, bool last, const char* icon, ImU32 iconCol, con
   *clicked = ImGui::IsItemClicked(ImGuiMouseButton_Left) || ImGui::IsItemClicked(ImGuiMouseButton_Right);
   *doubleClicked = hovered && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left);
 
-  // Linije stabla: od roditelja dolje, pa vodoravno do ikonice.
+  // Tree lines: down from the parent, then across to the icon.
   float x0 = p.x + px(9);
   float midY = std::floor(p.y + h * 0.5f) + 0.5f;
   if (level >= 1) {
@@ -599,7 +599,7 @@ void App::drawTreeRow(int level, bool last, const char* icon, ImU32 iconCol, con
   ImVec2 is = textSize(rf, icon);
   dl->AddText(rf, rf->FontSize, ImVec2(ix - is.x * 0.5f, p.y + (h - is.y) * 0.5f), iconCol, icon);
 
-  // Tekst; oznacen red je crven sa bijelim slovima, kao u starim stablima.
+  // Text; a selected row is red with white letters, like in old trees.
   ImFont* f = bold ? fonts_.bold : rf;
   float tx = ix + px(13);
   ImVec2 ts = textSize(f, text.c_str());
@@ -619,7 +619,7 @@ void App::drawTreeRow(int level, bool last, const char* icon, ImU32 iconCol, con
     dl->AddText(sf, sf->FontSize, ImVec2(fx, p.y + (h - es.y) * 0.5f), pal_.dim, extra);
     fx += es.x + px(8);
   }
-  // Ikonice odmah iza imena: ugasen mikrofon, ugaseni zvucnici.
+  // Icons right after the name: muted microphone, deafened.
   if (flags & proto::kFlagMicMuted) {
     ImVec2 s2 = textSize(rf, ICON_MIC_SLASH);
     dl->AddText(rf, rf->FontSize, ImVec2(fx, p.y + (h - s2.y) * 0.5f), pal_.red, ICON_MIC_SLASH);
@@ -632,7 +632,7 @@ void App::drawTreeRow(int level, bool last, const char* icon, ImU32 iconCol, con
     dl->AddLine(ImVec2(ip.x, ip.y + px(1)), ImVec2(ip.x + s2.x, ip.y + s2.y - px(1)), pal_.red, px(1.6f));
   }
 
-  // Ping skroz desno (samo za korisnike; -2 znaci "ne prikazuj").
+  // Ping on the far right (only for users; -2 means "do not show").
   if (pingMs != -2) {
     char pt[16];
     if (pingMs >= 0) {
@@ -662,7 +662,7 @@ void App::drawTree(const Snapshot& s) {
   bool clicked = false, dbl = false;
   treeMore_ = false;
 
-  // Koren stabla: server.
+  // Root of the tree: the server.
   std::size_t online = s.lobby.size();
   for (const auto& ch : s.channels) online += ch.users.size();
   char extra[48];
@@ -706,7 +706,7 @@ void App::drawTree(const Snapshot& s) {
     }
   };
 
-  // Kanali, a ispod svakog korisnici u njemu.
+  // Channels, and under each one the users in it.
   for (std::size_t i = 0; i < s.channels.size(); i++) {
     const auto& ch = s.channels[i];
     bool lastChannel = i + 1 == s.channels.size() && s.lobby.empty();
@@ -734,7 +734,7 @@ void App::drawTree(const Snapshot& s) {
     ImGui::PopID();
   }
 
-  // Korisnici koji nisu ni u jednom kanalu.
+  // Users who are in no channel.
   if (!s.lobby.empty()) {
     std::snprintf(extra, sizeof(extra), "(%zu)", s.lobby.size());
     ImGui::PushID("lobby");
@@ -753,7 +753,7 @@ void App::drawInfo(const Snapshot& s) {
   ImVec2 p = ImGui::GetCursorScreenPos();
   float w = ImGui::GetContentRegionAvail().x;
 
-  // Zaglavlje: prelaz iz crvene u svijetlo crvenu, sa logom.
+  // Banner: gradient from red to light red, with the logo.
   float bh = px(64);
   dl->AddRectFilledMultiColor(p, ImVec2(p.x + w, p.y + bh), pal_.banner1, pal_.banner2, pal_.banner2, pal_.banner1);
   dl->AddLine(ImVec2(p.x, p.y + bh - 0.5f), ImVec2(p.x + w, p.y + bh - 0.5f), pal_.shadow);
@@ -812,7 +812,7 @@ void App::drawInfo(const Snapshot& s) {
     return;
   }
 
-  // Ako je oznaceni kanal ili korisnik nestao, vrati se na server.
+  // If the selected channel or user is gone, go back to the server.
   int userChannel = 0;
   const proto::ChannelInfo* ch = sel_ == Sel::Channel ? findChannel(s, selId_) : nullptr;
   const proto::UserInfo* u = sel_ == Sel::User ? findUser(s, static_cast<uint16_t>(selId_), &userChannel) : nullptr;
@@ -902,7 +902,7 @@ void App::drawInfo(const Snapshot& s) {
   ImGui::EndGroup();
 }
 
-// ------------------------------------------------------------ log i chat --
+// ---------------------------------------------------------- log and chat --
 
 void App::drawLog(const Snapshot& s) {
   uint64_t v = core_.chatVersion();
@@ -951,7 +951,7 @@ void App::drawLog(const Snapshot& s) {
   bevel(dl, ImVec2(a.x - 2, a.y - 2), ImVec2(b.x + 2, b.y + 2), false);
   dl->AddRect(ImVec2(a.x - 1, a.y - 1), ImVec2(b.x + 1, b.y + 1), pal_.border);
 
-  // Polje za poruku i dugme "Send".
+  // Message field and the "Send" button.
   ImGui::SetCursorPos(ImVec2(0, ImGui::GetCursorPosY() + px(5)));
   bool canChat = s.state == ConnState::Connected && s.channel != 0;
   ImGui::BeginDisabled(!canChat);
@@ -975,7 +975,7 @@ void App::drawLog(const Snapshot& s) {
   }
 }
 
-// -------------------------------------------------------- statusna traka --
+// ----------------------------------------------------------- status bar --
 
 void App::drawStatusBar(const Snapshot& s) {
   ImDrawList* dl = ImGui::GetWindowDrawList();
@@ -1029,7 +1029,7 @@ void App::drawStatusBar(const Snapshot& s) {
   }
 }
 
-// -------------------------------------------------------------- prozori --
+// -------------------------------------------------------------- windows --
 
 void App::drawConnectWindow(const Snapshot& s) {
   ImGui::SetNextWindowSize(ImVec2(px(420), 0), ImGuiCond_Always);
@@ -1169,7 +1169,7 @@ void App::drawSettingsWindow() {
 
       ImGui::Dummy(ImVec2(0, px(6)));
       label(pal_.text, "Voice activation level:");
-      // Mjerac: zuto ispod praga (ne salje se), zeleno iznad (salje se).
+      // Meter: yellow below the threshold (not sent), green above (sent).
       {
         ImDrawList* dl = ImGui::GetWindowDrawList();
         ImVec2 p = ImGui::GetCursorScreenPos();

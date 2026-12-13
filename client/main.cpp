@@ -1,4 +1,4 @@
-// Dormick desktop klijent: GLFW prozor + OpenGL + Dear ImGui.
+// Dormick desktop client: GLFW window + OpenGL + Dear ImGui.
 
 #include <GLFW/glfw3.h>
 
@@ -11,7 +11,7 @@
 #include "imgui_impl_opengl3.h"
 #include "icons.h"
 
-// Fontovi ugradjeni u program (vidi cmake/EmbedFile.cmake).
+// Fonts embedded in the program (see cmake/EmbedFile.cmake).
 extern const unsigned char dormick_font_regular_data[];
 extern const std::size_t dormick_font_regular_size;
 extern const unsigned char dormick_font_bold_data[];
@@ -21,23 +21,23 @@ extern const std::size_t dormick_font_icons_size;
 
 static void glfwError(int code, const char* text) { std::fprintf(stderr, "GLFW error %d: %s\n", code, text); }
 
-// Ucita jedan font i u njega "umijesa" ikonice, da se tekst i ikonice mogu
-// pisati u istom stringu (npr. ICON_MIC " Mute").
+// Loads one font and "merges" the icons into it, so text and icons can be
+// written in the same string (e.g. ICON_MIC " Mute").
 static ImFont* loadFont(const unsigned char* data, std::size_t size, float px, float iconPx) {
-  // Latinica + prosirena latinica (č ć š đ ž) + interpunkcija.
+  // Latin + Latin Extended (č ć š đ ž) + punctuation.
   static const ImWchar textRanges[] = {0x0020, 0x017F, 0x2010, 0x205E, 0x20AC, 0x20AC, 0};
   static const ImWchar iconRanges[] = {ICON_MIN, ICON_MAX, 0};
   ImGuiIO& io = ImGui::GetIO();
 
   ImFontConfig fc;
-  fc.FontDataOwnedByAtlas = false;  // podaci su staticki niz u programu
+  fc.FontDataOwnedByAtlas = false;  // the data is a static array in the program
   ImFont* font = io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(data), static_cast<int>(size), px, &fc,
                                                 textRanges);
   ImFontConfig ic;
   ic.FontDataOwnedByAtlas = false;
   ic.MergeMode = true;
   ic.PixelSnapH = true;
-  ic.GlyphMinAdvanceX = iconPx;  // sve ikonice iste sirine, da se lijepo poravnaju
+  ic.GlyphMinAdvanceX = iconPx;  // all icons the same width, so they line up nicely
   ic.GlyphOffset = ImVec2(0, (px - iconPx) * 0.5f);
   io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(dormick_font_icons_data),
                                  static_cast<int>(dormick_font_icons_size), iconPx, &ic, iconRanges);
@@ -48,7 +48,7 @@ int main(int, char**) {
   glfwSetErrorCallback(glfwError);
   if (!glfwInit()) return 1;
 
-  // OpenGL verzija: macOS trazi 3.2 "core" profil, ostali rade sa 3.0.
+  // OpenGL version: macOS needs a 3.2 "core" profile, the others work with 3.0.
 #if defined(__APPLE__)
   const char* glsl = "#version 150";
   glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
@@ -73,9 +73,9 @@ int main(int, char**) {
   IMGUI_CHECKVERSION();
   ImGui::CreateContext();
   ImGuiIO& io = ImGui::GetIO();
-  io.IniFilename = nullptr;  // raspored prozora ne pamtimo, postavke su u settings.txt
+  io.IniFilename = nullptr;  // we do not save the window layout, settings are in settings.txt
 
-  // Na ekranima sa vecom gustinom piksela (Windows/Linux) povecaj font.
+  // On screens with a higher pixel density (Windows/Linux) make the font larger.
   float scale = 1.0f;
 #if !defined(__APPLE__)
   float sx = 1, sy = 1;
@@ -100,7 +100,7 @@ int main(int, char**) {
   app.init(fonts);
 
   while (!glfwWindowShouldClose(window) && !app.wantsQuit()) {
-    // Cekaj dogadjaje, ali najvise 1/30 s: lampice "ko prica" se moraju osvjezavati.
+    // Wait for events, but at most 1/30 s: the "who is speaking" lights must refresh.
     glfwWaitEventsTimeout(1.0 / 30.0);
 
     ImGui_ImplOpenGL3_NewFrame();

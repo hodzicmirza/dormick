@@ -1,16 +1,16 @@
-// Dormick protokol, verzija 2.
+// Dormick protocol, version 2.
 //
-// Svaka poruka je JEDNA binarna WebSocket poruka. WebSocket sam cuva granice
-// poruka, pa nam ne treba polje za duzinu cijele poruke.
+// Every message is ONE binary WebSocket message. WebSocket keeps message
+// boundaries by itself, so we need no field for the length of the whole message.
 //
-//   [u8 tip][polja...]
+//   [u8 type][fields...]
 //
-// Svi brojevi su u "network byte order" (big-endian).
-// Kratki stringovi (ime, lozinka, naziv kanala): [u8 duzina][bajtovi UTF-8]
-// Dugi stringovi (chat poruka):                  [u16 duzina][bajtovi UTF-8]
-// Opus podaci uvijek idu do kraja poruke, bez polja za duzinu.
+// All numbers are in "network byte order" (big-endian).
+// Short strings (name, password, channel name): [u8 length][UTF-8 bytes]
+// Long strings (chat message):                  [u16 length][UTF-8 bytes]
+// Opus data always runs to the end of the message, with no length field.
 //
-// Detaljan opis svake poruke je u docs/protokol.md.
+// A detailed description of every message is in docs/protocol.md.
 
 #pragma once
 
@@ -24,51 +24,51 @@ namespace proto {
 
 constexpr uint8_t kVersion = 2;
 
-// Vrijednost pinga kad jos nije izmjeren.
+// Ping value when it has not been measured yet.
 constexpr uint16_t kNoPing = 0xFFFF;
 
-// Ogranicenja. Server odbacuje sve sto je vece.
-constexpr std::size_t kMaxMessage   = 4096;  // cijela poruka u bajtovima
-constexpr std::size_t kMaxName      = 24;    // korisnicko ime
+// Limits. The server rejects anything larger.
+constexpr std::size_t kMaxMessage   = 4096;  // whole message in bytes
+constexpr std::size_t kMaxName      = 24;    // user name
 constexpr std::size_t kMaxPassword  = 32;
 constexpr std::size_t kMaxChannelName = 32;
 constexpr std::size_t kMaxChat      = 500;
-constexpr std::size_t kMaxOpusFrame = 1275;  // najveci moguci Opus okvir
+constexpr std::size_t kMaxOpusFrame = 1275;  // largest possible Opus frame
 
-// Zvuk: 48 kHz, mono, okviri od 20 ms.
+// Audio: 48 kHz, mono, 20 ms frames.
 constexpr int kSampleRate   = 48000;
 constexpr int kFrameSamples = 960;           // 48000 * 0.020
 
 enum class Type : uint8_t {
-  // Klijent -> server (0x01 - 0x3F)
-  Hello  = 0x01,  // prijava: verzija + ime
-  Join   = 0x02,  // ulazak u kanal
-  Leave  = 0x03,  // izlazak iz kanala (nazad u predvorje)
-  Audio  = 0x04,  // jedan Opus okvir
-  Chat   = 0x05,  // tekstualna poruka u trenutni kanal
-  Ping   = 0x06,  // mjerenje kasnjenja + odrzavanje veze
-  Status = 0x07,  // mikrofon/zvucnici ugaseni ili upaljeni
+  // Client -> server (0x01 - 0x3F)
+  Hello  = 0x01,  // login: version + name
+  Join   = 0x02,  // join a channel
+  Leave  = 0x03,  // leave the channel (back to the lobby)
+  Audio  = 0x04,  // one Opus frame
+  Chat   = 0x05,  // text message to the current channel
+  Ping   = 0x06,  // latency measurement + keeping the connection alive
+  Status = 0x07,  // microphone/speakers muted or unmuted
 
-  // Server -> klijent (0x80 - 0xBF)
-  Welcome    = 0x81,  // prijava uspjela, dobijas svoj ID
-  Error      = 0x82,  // greska (npr. ime zauzeto)
-  State      = 0x83,  // kompletna lista kanala i korisnika
-  JoinResult = 0x84,  // odgovor na Join
-  AudioOut   = 0x85,  // Opus okvir od nekog drugog korisnika
-  ChatOut    = 0x86,  // chat poruka
-  Info       = 0x87,  // sistemska obavijest (npr. "X je usao u kanal")
-  Pong       = 0x88,  // odgovor na Ping
-  Pings      = 0x89,  // ping svih korisnika (svake 3 s)
+  // Server -> client (0x80 - 0xBF)
+  Welcome    = 0x81,  // login succeeded, you get your ID
+  Error      = 0x82,  // error (for example, name taken)
+  State      = 0x83,  // complete list of channels and users
+  JoinResult = 0x84,  // answer to Join
+  AudioOut   = 0x85,  // Opus frame from another user
+  ChatOut    = 0x86,  // chat message
+  Info       = 0x87,  // system notice (for example "X joined the channel")
+  Pong       = 0x88,  // answer to Ping
+  Pings      = 0x89,  // ping of all users (every 3 s)
 };
 
 enum class ErrorCode : uint8_t {
-  BadPacket     = 1,  // poruka nije ispravno formirana
-  BadVersion    = 2,  // klijent i server ne pricaju istu verziju protokola
-  BadName       = 3,  // ime prazno, predugo ili ima nedozvoljene znakove
-  NameTaken     = 4,  // neko vec koristi to ime
-  NotLoggedIn   = 5,  // poslana komanda prije Hello
-  NotInChannel  = 6,  // chat/zvuk bez kanala
-  RateLimited   = 7,  // previse poruka u kratkom vremenu
+  BadPacket     = 1,  // the message is not well formed
+  BadVersion    = 2,  // the client and the server do not speak the same protocol version
+  BadName       = 3,  // name empty, too long or has forbidden characters
+  NameTaken     = 4,  // someone already uses that name
+  NotLoggedIn   = 5,  // command sent before Hello
+  NotInChannel  = 6,  // chat/audio without a channel
+  RateLimited   = 7,  // too many messages in a short time
   ServerFull    = 8,
 };
 
@@ -79,19 +79,19 @@ enum class JoinCode : uint8_t {
   ChannelFull   = 3,
 };
 
-// Bitovi za polje "flags" kod korisnika.
+// Bits for the user "flags" field.
 constexpr uint8_t kFlagMicMuted  = 0x01;
 constexpr uint8_t kFlagDeafened  = 0x02;
 
 // ---------------------------------------------------------------------------
-// Poruke
+// Messages
 // ---------------------------------------------------------------------------
 
 struct Hello      { uint8_t version = kVersion; std::string name; };
 struct Join       { uint8_t channelId = 0; std::string password; };
 struct Audio      { uint16_t seq = 0; std::string opus; };
 struct Chat       { std::string text; };
-// lastRttMs: ping koji je klijent izmjerio prosli put (kNoPing ako jos nije).
+// lastRttMs: the ping the client measured last time (kNoPing if not yet).
 struct Ping       { uint32_t token = 0; uint16_t lastRttMs = kNoPing; };
 struct Status     { uint8_t flags = 0; };
 
@@ -120,14 +120,14 @@ struct ChannelInfo {
   std::vector<UserInfo> users;
 };
 
-// Kanal 0 ne postoji: korisnici koji nisu ni u jednom kanalu su u "predvorju".
+// Channel 0 does not exist: users who are in no channel are in the "lobby".
 struct State {
   std::vector<ChannelInfo> channels;
   std::vector<UserInfo> lobby;
 };
 
 // ---------------------------------------------------------------------------
-// Kodiranje (struct -> bajtovi)
+// Encoding (struct -> bytes)
 // ---------------------------------------------------------------------------
 
 std::string encode(const Hello& m);
@@ -149,11 +149,11 @@ std::string encode(const Pong& m);
 std::string encode(const Pings& m);
 
 // ---------------------------------------------------------------------------
-// Dekodiranje (bajtovi -> struct). Vraca false ako poruka nije ispravna.
-// Nijedna funkcija nikad ne cita izvan granica poruke.
+// Decoding (bytes -> struct). Returns false if the message is not valid.
+// No function ever reads past the end of the message.
 // ---------------------------------------------------------------------------
 
-// Tip poruke (prvi bajt). Vraca false za praznu poruku.
+// Message type (first byte). Returns false for an empty message.
 bool peekType(const std::string& msg, Type& out);
 
 bool decode(const std::string& msg, Hello& out);
@@ -173,13 +173,13 @@ bool decode(const std::string& msg, Info& out);
 bool decode(const std::string& msg, Pong& out);
 bool decode(const std::string& msg, Pings& out);
 
-// Pomocne funkcije
+// Helper functions
 const char* typeName(Type t);
-const char* errorText(ErrorCode c);  // poruka za korisnika (engleski)
+const char* errorText(ErrorCode c);  // message for the user (English)
 const char* joinText(JoinCode c);
 
-// Provjera imena: 1..kMaxName bajtova, bez kontrolnih znakova,
-// bez razmaka na pocetku/kraju, ispravan UTF-8.
+// Name check: 1..kMaxName bytes, no control characters,
+// no spaces at the start/end, valid UTF-8.
 bool isValidName(const std::string& name);
 bool isValidUtf8(const std::string& s);
 

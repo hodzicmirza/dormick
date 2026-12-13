@@ -16,52 +16,52 @@ namespace dormick {
 
 enum class ConnState {
   Disconnected,
-  Connecting,   // TCP/TLS/WebSocket se uspostavlja
-  LoggingIn,    // poslali smo Hello, cekamo Welcome
+  Connecting,   // TCP/TLS/WebSocket is being set up
+  LoggingIn,    // we sent Hello, waiting for Welcome
   Connected,
 };
 
 struct ChatLine {
   enum class Kind { User, System, Error };
   std::string time;   // "14:05"
-  std::string who;    // ime posiljaoca (prazno za sistemske poruke)
+  std::string who;    // sender name (empty for system messages)
   std::string text;
   Kind kind = Kind::User;
 };
 
-// Kopija stanja koju GUI uzima svaki frame (da ne drzi mutex dok crta).
+// A copy of the state the GUI takes every frame (so it does not hold the mutex while drawing).
 struct Snapshot {
   ConnState state = ConnState::Disconnected;
   std::string url;
   std::string serverName;
   std::string myName;
   uint16_t myId = 0;
-  int channel = 0;  // 0 = predvorje
+  int channel = 0;  // 0 = lobby
   std::vector<proto::ChannelInfo> channels;
   std::vector<proto::UserInfo> lobby;
   std::string lastError;
-  int pingMs = -1;                  // moj ping (mjerim ga sam)
-  std::map<uint16_t, int> pings;    // ping ostalih: ID korisnika -> ms (od servera)
+  int pingMs = -1;                  // my ping (I measure it myself)
+  std::map<uint16_t, int> pings;    // ping of the others: user ID -> ms (from the server)
 };
 
-// Pretvara ono sto korisnik upise u pravu WebSocket adresu:
-//   dormick.primjer.com     -> wss://dormick.primjer.com/ws
+// Turns what the user types into a real WebSocket URL:
+//   dormick.example.com     -> wss://dormick.example.com/ws
 //   localhost:3000          -> ws://localhost:3000/ws
 //   192.168.1.10:3000       -> ws://192.168.1.10:3000/ws
-//   ws://nesto:3000/ws      -> ostaje isto
-// https:// i http:// se pretvaraju u wss:// i ws://.
+//   ws://something:3000/ws  -> stays the same
+// https:// and http:// become wss:// and ws://.
 std::string normalizeServerUrl(const std::string& input);
 
-// Jezgro klijenta: mreza + stanje servera. Nema GUI ni zvuka,
-// pa ga koriste i testovi.
+// Client core: network + server state. No GUI and no audio,
+// so the tests use it too.
 class ClientCore {
  public:
   ClientCore();
   ~ClientCore();
 
-  // Poziva se iz mrezne niti za svaki primljeni zvucni paket.
+  // Called from the network thread for every received audio packet.
   std::function<void(const proto::AudioOut&)> onAudio;
-  // Poziva se kad se promijeni ko je sa mnom u kanalu (ID-evi ostalih).
+  // Called when who is with me in the channel changes (IDs of the others).
   std::function<void(const std::vector<uint16_t>&)> onRoster;
 
   void connect(const std::string& serverInput, const std::string& name);
@@ -70,18 +70,18 @@ class ClientCore {
   void join(uint8_t channelId, const std::string& password = "");
   void leave();
   void sendChat(const std::string& text);
-  // Vraca true ako je paket poslan (moramo biti u kanalu).
+  // Returns true if the packet was sent (we must be in a channel).
   bool sendAudio(uint16_t seq, const std::string& opus);
   void setFlags(uint8_t flags);
 
-  // Zvati redovno (npr. svaki frame): salje ping svake 2 sekunde.
+  // Call regularly (e.g. every frame): sends a ping every 2 seconds.
   void tick();
 
   Snapshot snapshot() const;
   ConnState state() const;
   int channel() const;
 
-  // Chat: GUI kopira linije samo kad se verzija promijeni.
+  // Chat: the GUI copies the lines only when the version changes.
   uint64_t chatVersion() const;
   std::vector<ChatLine> chatLines() const;
   void addSystemLine(const std::string& text, ChatLine::Kind kind = ChatLine::Kind::System);

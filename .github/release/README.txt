@@ -23,7 +23,7 @@ LINUX (x86_64; Debian 12, Ubuntu 22.04 or newer)
 
 SERVER (Linux package only)
   dormick_server has no extra dependencies. To install it as a service
-  behind a Cloudflare Tunnel, see docs/server-i-cloudflare.md in the
+  behind a Cloudflare Tunnel, see docs/server-and-cloudflare.md in the
   repository. Short version:
       sudo useradd --system --no-create-home --shell /usr/sbin/nologin dormick
       sudo mkdir -p /opt/dormick/web

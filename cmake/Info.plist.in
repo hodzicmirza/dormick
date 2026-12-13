@@ -13,12 +13,12 @@
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
-  <string>0.2.0</string>
+  <string>0.4.0</string>
   <key>CFBundleVersion</key>
-  <string>0.2.0</string>
+  <string>0.4.0</string>
   <key>NSHighResolutionCapable</key>
   <true/>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Dormick koristi mikrofon za glasovni razgovor.</string>
+  <string>Dormick uses the microphone for voice chat.</string>
 </dict>
 </plist>

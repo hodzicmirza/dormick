@@ -9,36 +9,36 @@ namespace dormick {
 struct ChannelConfig {
   uint8_t id = 0;
   std::string name;
-  std::string password;   // prazno = bez lozinke
+  std::string password;   // empty = no password
   uint8_t maxUsers = 10;
 };
 
 struct ServerConfig {
-  std::string bindAddress = "127.0.0.1";  // Cloudflare tunel se spaja lokalno
-  uint16_t port = 3000;                   // 0 = izaberi bilo koji slobodan port (testovi)
+  std::string bindAddress = "127.0.0.1";  // the Cloudflare Tunnel connects locally
+  uint16_t port = 3000;                   // 0 = pick any free port (tests)
   std::string serverName = "Dormick";
-  std::string webRoot;                    // folder sa index.html; prazno = ugradjena stranica
+  std::string webRoot;                    // folder with index.html; empty = built-in page
   std::size_t maxUsers = 64;
-  int idleTimeoutSec = 30;                // zatvori vezu koja ovoliko dugo ne posalje nista
-  int pingBroadcastMs = 3000;             // koliko cesto svima slati ping svih korisnika
+  int idleTimeoutSec = 30;                // close a connection that sends nothing for this long
+  int pingBroadcastMs = 3000;             // how often to send everyone the ping of all users
   std::vector<ChannelConfig> channels;
-  bool quiet = false;                     // bez ispisa u konzolu (testovi)
+  bool quiet = false;                     // no console output (tests)
 };
 
-// Kanali kad nema fajla.
+// Channels when there is no file.
 std::vector<ChannelConfig> defaultChannels();
 
-// Cita fajl sa kanalima. Format jedne linije:
+// Reads the channel file. Format of one line:
 //
 //   id | name | password | max_users
 //
-// Prazne linije i linije koje pocinju sa # se preskacu.
-// Vraca false i popunjava "error" ako nesto nije u redu.
+// Empty lines and lines starting with # are skipped.
+// Returns false and fills "error" if something is wrong.
 bool loadChannelsFile(const std::string& path, std::vector<ChannelConfig>& out, std::string& error);
 bool parseChannels(const std::string& text, std::vector<ChannelConfig>& out, std::string& error);
 
-// Cita argumente komandne linije. Vraca false ako treba ispisati pomoc
-// (tada je "error" prazan) ili ako je doslo do greske.
+// Reads the command line arguments. Returns false if help should be printed
+// (then "error" is empty) or if there was an error.
 bool parseArgs(int argc, char** argv, ServerConfig& cfg, std::string& error);
 
 const char* usageText();
