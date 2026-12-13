@@ -1,0 +1,30 @@
+# Izgradnja
+build/
+build-*/
+cmake-build-*/
+out/
+
+# Prevedeni fajlovi
+*.o
+*.obj
+*.gch
+*.pch
+*.exe
+*.dll
+*.so
+*.dylib
+*.a
+*.lib
+
+# Stari kod: izvrsni fajlovi i Node.js zavisnosti
+stari/dormick_cpp/build/
+stari/dormick_web/node_modules/
+
+# Editori i sistem
+.vscode/
+.idea/
+.cache/
+*.swp
+.DS_Store
+Thumbs.db
+compile_commands.json

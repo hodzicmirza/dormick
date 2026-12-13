@@ -1,0 +1,595 @@
+#include "server.h"
+
+#include <algorithm>
+#include <chrono>
+#include <condition_variable>
+#include <ctime>
+#include <future>
+#include <iomanip>
+#include <iostream>
+#include <map>
+#include <mutex>
+#include <sstream>
+#include <thread>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+
+#include "crow.h"
+#include "protocol.h"
+
+namespace dormick {
+
+using Conn = crow::websocket::connection;
+using Clock = std::chrono::steady_clock;
+
+namespace {
+
+// "Kanta sa zetonima": svaka poruka trosi jedan zeton, a zetoni se
+// polako vracaju. Ko salje prebrzo, ostane bez zetona i poruke mu se odbacuju.
+struct TokenBucket {
+  double capacity;
+  double perSecond;
+  double tokens;
+  Clock::time_point last = Clock::now();
+
+  TokenBucket(double cap, double rate) : capacity(cap), perSecond(rate), tokens(cap) {}
+
+  bool take() {
+    auto now = Clock::now();
+    double dt = std::chrono::duration<double>(now - last).count();
+    last = now;
+    tokens = std::min(capacity, tokens + dt * perSecond);
+    if (tokens < 1.0) return false;
+    tokens -= 1.0;
+    return true;
+  }
+};
+
+struct User {
+  uint16_t id = 0;
+  bool loggedIn = false;
+  bool closing = false;   // server je vec zatrazio zatvaranje
+  Clock::time_point lastSeen = Clock::now();
+  std::string name;
+  std::string ip;
+  int channel = 0;        // 0 = predvorje
+  uint8_t flags = 0;
+  // Zvuk: 50 paketa u sekundi je normalno, dozvolimo malo vise.
+  TokenBucket audioBucket{100, 60};
+  // Chat: najvise 5 poruka odjednom, pa jedna u sekundi.
+  TokenBucket chatBucket{5, 1};
+  // Sve ostalo (join, ping, status...).
+  TokenBucket controlBucket{20, 5};
+};
+
+struct Channel {
+  ChannelConfig cfg;
+  std::vector<Conn*> members;
+};
+
+std::string lower(const std::string& s) {
+  std::string out = s;
+  for (char& c : out) {
+    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+  }
+  return out;
+}
+
+const char* kBuiltinPage = R"HTML(<!DOCTYPE html>
+<html lang="bs">
+<head><meta charset="utf-8"><title>Dormick</title>
+<style>body{font-family:monospace;background:#c0c0c0;margin:40px}
+.box{background:#fff;border:2px solid #000;padding:16px;max-width:560px}</style></head>
+<body><div class="box"><h2>Dormick server radi</h2>
+<p>Za razgovor koristi desktop klijent i kao adresu servera upisi adresu ove stranice.</p>
+<p>WebSocket je na putanji <code>/ws</code>.</p></div></body></html>
+)HTML";
+
+bool isSafeFileName(const std::string& name) {
+  if (name.empty() || name.size() > 100 || name[0] == '.') return false;
+  for (char c : name) {
+    bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+              c == '.' || c == '-' || c == '_';
+    if (!ok) return false;
+  }
+  return name.find("..") == std::string::npos;
+}
+
+}  // namespace
+
+struct Server::Impl {
+  ServerConfig cfg;
+  crow::SimpleApp app;
+  std::future<void> runFuture;
+  bool running = false;
+
+  mutable std::mutex mtx;
+  std::unordered_map<Conn*, User> users;
+
+  // Konekcije koje treba zatvoriti. Ne zatvaramo ih odmah u obradi poruke
+  // jer Crow tada posalje "close" okvir PRIJE nase poruke o gresci, pa klijent
+  // nikad ne sazna zasto je odbijen. Zato ih zatvara posebna nit ("domar"),
+  // a Crow tada sve salje redom: prvo greska, pa close.
+  std::unordered_set<Conn*> toClose;
+  std::condition_variable closeCv;
+  std::thread janitor;
+  bool janitorQuit = false;
+  std::map<uint8_t, Channel> channels;
+  uint16_t nextId = 1;
+
+  explicit Impl(ServerConfig c) : cfg(std::move(c)) {
+    for (const ChannelConfig& ch : cfg.channels) channels[ch.id] = Channel{ch, {}};
+  }
+
+  // ------------------------------------------------------------------ log --
+  void log(const std::string& text) {
+    if (cfg.quiet) return;
+    std::time_t t = std::time(nullptr);
+    std::tm tm{};
+#ifdef _WIN32
+    localtime_s(&tm, &t);
+#else
+    localtime_r(&t, &tm);
+#endif
+    std::cout << "[" << std::put_time(&tm, "%Y-%m-%d %H:%M:%S") << "] " << text << std::endl;
+  }
+
+  // -------------------------------------------- pomocne (mutex je zakljucan) --
+  static void send(Conn* c, const std::string& msg) { c->send_binary(msg); }
+
+  void sendError(Conn* c, proto::ErrorCode code) {
+    send(c, proto::encode(proto::ErrorMsg{code, proto::errorText(code)}));
+  }
+
+  proto::State buildState() const {
+    proto::State st;
+    for (const auto& kv : channels) {
+      const Channel& ch = kv.second;
+      proto::ChannelInfo ci;
+      ci.id = ch.cfg.id;
+      ci.name = ch.cfg.name;
+      ci.hasPassword = !ch.cfg.password.empty();
+      ci.maxUsers = ch.cfg.maxUsers;
+      for (Conn* m : ch.members) {
+        const User& u = users.at(m);
+        ci.users.push_back({u.id, u.flags, u.name});
+      }
+      st.channels.push_back(std::move(ci));
+    }
+    for (const auto& kv : users) {
+      const User& u = kv.second;
+      if (u.loggedIn && u.channel == 0) st.lobby.push_back({u.id, u.flags, u.name});
+    }
+    // Predvorje sortiramo po ID-u da redoslijed bude stalan.
+    std::sort(st.lobby.begin(), st.lobby.end(),
+              [](const proto::UserInfo& a, const proto::UserInfo& b) { return a.id < b.id; });
+    return st;
+  }
+
+  void broadcastState() {
+    std::string msg = proto::encode(buildState());
+    for (auto& kv : users) {
+      if (kv.second.loggedIn) send(kv.first, msg);
+    }
+  }
+
+  void sendToChannel(int channelId, const std::string& msg, Conn* except = nullptr) {
+    auto it = channels.find(static_cast<uint8_t>(channelId));
+    if (it == channels.end()) return;
+    for (Conn* m : it->second.members) {
+      if (m != except) send(m, msg);
+    }
+  }
+
+  void removeFromChannel(Conn* c, User& u) {
+    if (u.channel == 0) return;
+    auto it = channels.find(static_cast<uint8_t>(u.channel));
+    if (it != channels.end()) {
+      auto& mem = it->second.members;
+      mem.erase(std::remove(mem.begin(), mem.end(), c), mem.end());
+      sendToChannel(u.channel, proto::encode(proto::Info{u.name + " je napustio kanal"}));
+    }
+    u.channel = 0;
+  }
+
+  uint16_t allocateId() {
+    // ID 0 ne koristimo. Preskacemo ID-eve koji su jos u upotrebi.
+    for (int tries = 0; tries < 65535; tries++) {
+      uint16_t id = nextId++;
+      if (nextId == 0) nextId = 1;
+      bool used = false;
+      for (auto& kv : users) {
+        if (kv.second.id == id) { used = true; break; }
+      }
+      if (!used && id != 0) return id;
+    }
+    return 0;
+  }
+
+  // ------------------------------------------------------------ dogadjaji --
+
+  // Vraca true ako konekciju treba zatvoriti (zatvaramo je tek kad pustimo mutex).
+  bool onOpen(Conn& conn) {
+    std::lock_guard<std::mutex> lock(mtx);
+    if (users.size() >= cfg.maxUsers) {
+      sendError(&conn, proto::ErrorCode::ServerFull);
+      log("Odbijena konekcija sa " + conn.get_remote_ip() + ": server je pun");
+      return true;
+    }
+    User u;
+    u.ip = conn.get_remote_ip();
+    users.emplace(&conn, std::move(u));
+    return false;
+  }
+
+  void requestClose(Conn& conn) {
+    std::lock_guard<std::mutex> lock(mtx);
+    toClose.insert(&conn);
+    closeCv.notify_one();
+  }
+
+  void janitorLoop() {
+    std::unique_lock<std::mutex> lock(mtx);
+    while (!janitorQuit) {
+      // Budi se kad treba nesto zatvoriti, a i svake sekunde zbog provjere neaktivnosti.
+      closeCv.wait_for(lock, std::chrono::seconds(1), [this] { return janitorQuit || !toClose.empty(); });
+      if (janitorQuit) break;
+
+      // Klijent salje Ping svake 2 s. Ko dugo ne posalje nista, vjerovatno je
+      // ostao bez interneta bez urednog zatvaranja veze ("duh" u kanalu).
+      auto now = Clock::now();
+      auto limit = std::chrono::seconds(cfg.idleTimeoutSec);
+      for (auto& kv : users) {
+        if (!kv.second.closing && now - kv.second.lastSeen > limit) {
+          log((kv.second.loggedIn ? kv.second.name : kv.second.ip) + ": nema odziva " +
+              std::to_string(cfg.idleTimeoutSec) + " s, zatvaram vezu");
+          toClose.insert(kv.first);
+        }
+      }
+
+      // Dok drzimo mutex, Crow ne moze obrisati konekciju: prvo mora pozvati
+      // nas onClose, a on ceka isti mutex. Zato su pokazivaci ovdje sigurni.
+      for (Conn* c : toClose) {
+        auto it = users.find(c);
+        if (it != users.end()) it->second.closing = true;
+        c->close("odbijeno");
+      }
+      toClose.clear();
+    }
+  }
+
+  void onClose(Conn& conn, const std::string& reason) {
+    std::lock_guard<std::mutex> lock(mtx);
+    toClose.erase(&conn);
+    auto it = users.find(&conn);
+    if (it == users.end()) return;
+    User& u = it->second;
+    bool wasLoggedIn = u.loggedIn;
+    std::string name = u.name;
+    removeFromChannel(&conn, u);
+    users.erase(it);
+    if (wasLoggedIn) {
+      log(name + " se odspojio (" + reason + ")");
+      broadcastState();
+    }
+  }
+
+  bool onMessage(Conn& conn, const std::string& data, bool isBinary) {
+    std::lock_guard<std::mutex> lock(mtx);
+    auto it = users.find(&conn);
+    if (it == users.end()) return true;
+    User& u = it->second;
+    if (u.closing || toClose.count(&conn)) return false;  // vec se zatvara, ignorisi
+    u.lastSeen = Clock::now();
+
+    proto::Type type;
+    if (!isBinary || data.size() > proto::kMaxMessage || !proto::peekType(data, type)) {
+      sendError(&conn, proto::ErrorCode::BadPacket);
+      return true;
+    }
+
+    // Zvuk je najcesca poruka, pa nju obradjujemo prvu.
+    if (type == proto::Type::Audio) return handleAudio(conn, u, data);
+
+    if (type != proto::Type::Chat && !u.controlBucket.take()) {
+      sendError(&conn, proto::ErrorCode::RateLimited);
+      return false;
+    }
+
+    switch (type) {
+      case proto::Type::Hello: return handleHello(conn, u, data);
+      case proto::Type::Ping: return handlePing(conn, data);
+      default: break;
+    }
+
+    if (!u.loggedIn) {
+      sendError(&conn, proto::ErrorCode::NotLoggedIn);
+      return true;
+    }
+
+    switch (type) {
+      case proto::Type::Join: return handleJoin(conn, u, data);
+      case proto::Type::Leave: return handleLeave(conn, u, data);
+      case proto::Type::Chat: return handleChat(conn, u, data);
+      case proto::Type::Status: return handleStatus(conn, u, data);
+      default:
+        sendError(&conn, proto::ErrorCode::BadPacket);
+        return true;
+    }
+  }
+
+  bool handleHello(Conn& conn, User& u, const std::string& data) {
+    proto::Hello m;
+    if (!proto::decode(data, m)) {
+      sendError(&conn, proto::ErrorCode::BadPacket);
+      return true;
+    }
+    if (u.loggedIn) return false;  // vec prijavljen, ignorisi
+    if (m.version != proto::kVersion) {
+      sendError(&conn, proto::ErrorCode::BadVersion);
+      return true;
+    }
+    if (!proto::isValidName(m.name)) {
+      sendError(&conn, proto::ErrorCode::BadName);
+      return true;
+    }
+    std::string key = lower(m.name);
+    for (auto& kv : users) {
+      if (kv.second.loggedIn && lower(kv.second.name) == key) {
+        sendError(&conn, proto::ErrorCode::NameTaken);
+        return true;
+      }
+    }
+    u.id = allocateId();
+    if (u.id == 0) {
+      sendError(&conn, proto::ErrorCode::ServerFull);
+      return true;
+    }
+    u.name = m.name;
+    u.loggedIn = true;
+    send(&conn, proto::encode(proto::Welcome{u.id, cfg.serverName}));
+    log(u.name + " se prijavio (id " + std::to_string(u.id) + ", " + u.ip + ")");
+    broadcastState();
+    return false;
+  }
+
+  bool handlePing(Conn& conn, const std::string& data) {
+    proto::Ping m;
+    if (!proto::decode(data, m)) {
+      sendError(&conn, proto::ErrorCode::BadPacket);
+      return true;
+    }
+    send(&conn, proto::encode(proto::Pong{m.token}));
+    return false;
+  }
+
+  bool handleJoin(Conn& conn, User& u, const std::string& data) {
+    proto::Join m;
+    if (!proto::decode(data, m)) {
+      sendError(&conn, proto::ErrorCode::BadPacket);
+      return true;
+    }
+    auto it = channels.find(m.channelId);
+    proto::JoinCode code = proto::JoinCode::Ok;
+    if (it == channels.end()) {
+      code = proto::JoinCode::NoSuchChannel;
+    } else if (u.channel == m.channelId) {
+      code = proto::JoinCode::Ok;  // vec je tu
+    } else if (!it->second.cfg.password.empty() && it->second.cfg.password != m.password) {
+      code = proto::JoinCode::WrongPassword;
+    } else if (it->second.members.size() >= it->second.cfg.maxUsers) {
+      code = proto::JoinCode::ChannelFull;
+    }
+
+    if (code != proto::JoinCode::Ok || u.channel == m.channelId) {
+      send(&conn, proto::encode(proto::JoinResult{code, m.channelId}));
+      return false;
+    }
+
+    removeFromChannel(&conn, u);
+    u.channel = m.channelId;
+    it->second.members.push_back(&conn);
+    send(&conn, proto::encode(proto::JoinResult{proto::JoinCode::Ok, m.channelId}));
+    sendToChannel(u.channel, proto::encode(proto::Info{u.name + " je usao u kanal"}), &conn);
+    log(u.name + " je usao u kanal '" + it->second.cfg.name + "'");
+    broadcastState();
+    return false;
+  }
+
+  bool handleLeave(Conn& conn, User& u, const std::string& data) {
+    if (data.size() != 1) {
+      sendError(&conn, proto::ErrorCode::BadPacket);
+      return true;
+    }
+    if (u.channel == 0) return false;
+    removeFromChannel(&conn, u);
+    broadcastState();
+    return false;
+  }
+
+  bool handleChat(Conn& conn, User& u, const std::string& data) {
+    proto::Chat m;
+    if (!proto::decode(data, m) || !proto::isValidUtf8(m.text)) {
+      sendError(&conn, proto::ErrorCode::BadPacket);
+      return true;
+    }
+    if (u.channel == 0) {
+      sendError(&conn, proto::ErrorCode::NotInChannel);
+      return false;
+    }
+    if (!u.chatBucket.take()) {
+      sendError(&conn, proto::ErrorCode::RateLimited);
+      return false;
+    }
+    // Prazne poruke ignorisemo, preduge skratimo.
+    if (m.text.empty()) return false;
+    if (m.text.size() > proto::kMaxChat) {
+      m.text.resize(proto::kMaxChat);
+      while (!m.text.empty() && !proto::isValidUtf8(m.text)) m.text.pop_back();
+    }
+    proto::ChatOut out;
+    out.channelId = static_cast<uint8_t>(u.channel);
+    out.sender = u.id;
+    out.senderName = u.name;
+    out.text = m.text;
+    sendToChannel(u.channel, proto::encode(out));  // i posiljaocu, kao potvrda
+    return false;
+  }
+
+  bool handleStatus(Conn& conn, User& u, const std::string& data) {
+    proto::Status m;
+    if (!proto::decode(data, m)) {
+      sendError(&conn, proto::ErrorCode::BadPacket);
+      return true;
+    }
+    uint8_t flags = m.flags & (proto::kFlagMicMuted | proto::kFlagDeafened);
+    if (flags != u.flags) {
+      u.flags = flags;
+      broadcastState();
+    }
+    return false;
+  }
+
+  bool handleAudio(Conn& conn, User& u, const std::string& data) {
+    // Zvuk bez prijave ili kanala samo tiho bacamo: klijent je mozda
+    // upravo izasao iz kanala, a paketi su jos bili na putu.
+    if (!u.loggedIn || u.channel == 0) return false;
+    if (!u.audioBucket.take()) return false;
+
+    proto::Audio m;
+    if (!proto::decode(data, m)) {
+      sendError(&conn, proto::ErrorCode::BadPacket);
+      return true;
+    }
+
+    // Server NE dekodira zvuk. Samo doda ko je poslao i proslijedi dalje.
+    // ID posiljaoca upisuje server, klijent ga ne moze lazirati.
+    std::string out = proto::encode(proto::AudioOut{u.id, m.seq, std::move(m.opus)});
+    auto it = channels.find(static_cast<uint8_t>(u.channel));
+    if (it == channels.end()) return false;
+    for (Conn* member : it->second.members) {
+      if (member == &conn) continue;
+      // Ko je ugasio zvucnike ne treba ni dobijati zvuk.
+      if (users.at(member).flags & proto::kFlagDeafened) continue;
+      send(member, out);
+    }
+    return false;
+  }
+
+  // ------------------------------------------------------------- rute -------
+  void setupRoutes() {
+    app.loglevel(crow::LogLevel::Warning);
+
+    CROW_WEBSOCKET_ROUTE(app, "/ws")
+        .max_payload(proto::kMaxMessage + 64)
+        .onopen([this](Conn& conn) {
+          if (onOpen(conn)) requestClose(conn);
+        })
+        .onclose([this](Conn& conn, const std::string& reason, uint16_t) { onClose(conn, reason); })
+        .onerror([this](Conn& conn, const std::string& error) { onClose(conn, "greska: " + error); })
+        .onmessage([this](Conn& conn, const std::string& data, bool isBinary) {
+          if (onMessage(conn, data, isBinary)) requestClose(conn);
+        });
+
+    CROW_ROUTE(app, "/zdravlje")([this]() {
+      std::lock_guard<std::mutex> lock(mtx);
+      std::size_t logged = 0;
+      for (auto& kv : users) logged += kv.second.loggedIn ? 1 : 0;
+      std::ostringstream o;
+      o << "{\"status\":\"ok\",\"korisnika\":" << logged << ",\"kanala\":" << channels.size()
+        << ",\"protokol\":" << int(proto::kVersion) << "}";
+      crow::response res(o.str());
+      res.set_header("Content-Type", "application/json");
+      return res;
+    });
+
+    CROW_ROUTE(app, "/")([this](const crow::request&, crow::response& res) {
+      if (cfg.webRoot.empty()) {
+        res.set_header("Content-Type", "text/html; charset=utf-8");
+        res.write(kBuiltinPage);
+      } else {
+        res.set_static_file_info_unsafe(cfg.webRoot + "/index.html");
+      }
+      res.end();
+    });
+
+    CROW_ROUTE(app, "/<string>")([this](const crow::request&, crow::response& res, const std::string& file) {
+      if (cfg.webRoot.empty() || !isSafeFileName(file)) {
+        res.code = 404;
+      } else {
+        res.set_static_file_info_unsafe(cfg.webRoot + "/" + file);
+      }
+      res.end();
+    });
+  }
+};
+
+Server::Server(ServerConfig cfg) : impl_(new Impl(std::move(cfg))) { impl_->setupRoutes(); }
+
+Server::~Server() { stop(); }
+
+bool Server::start() {
+  if (impl_->running) return true;
+  impl_->app.bindaddr(impl_->cfg.bindAddress).port(impl_->cfg.port).multithreaded();
+  impl_->runFuture = impl_->app.run_async();
+  impl_->app.wait_for_server_start(std::chrono::milliseconds(5000));
+
+  // Ako se run_async vec zavrsio, znaci da nije uspio (npr. port zauzet).
+  if (impl_->runFuture.wait_for(std::chrono::milliseconds(50)) == std::future_status::ready) {
+    try {
+      impl_->runFuture.get();
+    } catch (const std::exception& e) {
+      if (!impl_->cfg.quiet) std::cerr << "Greska pri pokretanju: " << e.what() << std::endl;
+    }
+    return false;
+  }
+  impl_->running = true;
+  impl_->janitorQuit = false;
+  impl_->janitor = std::thread([this] { impl_->janitorLoop(); });
+  impl_->log("Dormick server slusa na " + impl_->cfg.bindAddress + ":" + std::to_string(port()) +
+             " (WebSocket na /ws, " + std::to_string(impl_->channels.size()) + " kanala)");
+  return true;
+}
+
+void Server::wait() {
+  if (impl_->running && impl_->runFuture.valid()) impl_->runFuture.wait();
+}
+
+void Server::stop() {
+  if (!impl_->running) return;
+  impl_->running = false;
+  {
+    std::lock_guard<std::mutex> lock(impl_->mtx);
+    impl_->janitorQuit = true;
+    impl_->closeCv.notify_one();
+  }
+  if (impl_->janitor.joinable()) impl_->janitor.join();
+
+  // Prvo uredno zatvori sve veze (klijenti dobiju "server se gasi"), pa tek
+  // onda ugasi Crow. Inace Crow ne obrise konekcije koje su jos otvorene.
+  {
+    std::lock_guard<std::mutex> lock(impl_->mtx);
+    for (auto& kv : impl_->users) kv.first->close("server se gasi", crow::websocket::CloseStatusCode::EndpointGoingAway);
+  }
+  for (int i = 0; i < 100; i++) {
+    {
+      std::lock_guard<std::mutex> lock(impl_->mtx);
+      if (impl_->users.empty()) break;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  }
+  impl_->app.stop();
+  if (impl_->runFuture.valid()) impl_->runFuture.wait();
+}
+
+uint16_t Server::port() const { return impl_->app.port(); }
+
+std::size_t Server::userCount() const {
+  std::lock_guard<std::mutex> lock(impl_->mtx);
+  std::size_t n = 0;
+  for (auto& kv : impl_->users) n += kv.second.loggedIn ? 1 : 0;
+  return n;
+}
+
+}  // namespace dormick
