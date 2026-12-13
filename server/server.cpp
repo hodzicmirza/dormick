@@ -51,11 +51,13 @@ struct User {
   bool loggedIn = false;
   bool closing = false;   // the server already asked to close it
   Clock::time_point lastSeen = Clock::now();
+  Clock::time_point opened = Clock::now();
   std::string name;
   std::string ip;
   int channel = 0;        // 0 = lobby
   uint8_t flags = 0;
   uint16_t pingMs = proto::kNoPing;  // the ping the client reported last
+  int wrongPasswords = 0;            // wrong channel passwords so far
   // Audio: 50 packets per second is normal, allow a little more.
   TokenBucket audioBucket{100, 60};
   // Chat: at most 5 messages at once, then one per second.
@@ -86,6 +88,42 @@ const char* kBuiltinPage = R"HTML(<!DOCTYPE html>
 <p>To talk, open the desktop client and enter the address of this page as the server.</p>
 <p>The WebSocket endpoint is <code>/ws</code>.</p></div></body></html>
 )HTML";
+
+// Compares two strings in time that does not depend on where they differ,
+// so an attacker cannot guess a password one character at a time by timing.
+bool sameSecret(const std::string& a, const std::string& b) {
+  if (a.size() != b.size()) return false;
+  unsigned char diff = 0;
+  for (std::size_t i = 0; i < a.size(); i++) diff |= static_cast<unsigned char>(a[i] ^ b[i]);
+  return diff == 0;
+}
+
+bool isLoopback(const std::string& ip) {
+  return ip == "127.0.0.1" || ip == "::1" || ip == "::ffff:127.0.0.1";
+}
+
+// The real address of a client. Behind the Cloudflare Tunnel every connection
+// comes from cloudflared on 127.0.0.1, and Cloudflare puts the visitor's address
+// in the CF-Connecting-IP header. That header is trusted ONLY when the
+// connection really comes from this computer; from anywhere else it could be faked.
+std::string clientIp(const crow::request& req) {
+  const std::string& remote = req.remote_ip_address;
+  if (isLoopback(remote)) {
+    std::string cf = req.get_header_value("CF-Connecting-IP");
+    if (!cf.empty() && cf.size() <= 45) return cf;
+  }
+  return remote;
+}
+
+// Security headers for every page the server sends.
+void addSecurityHeaders(crow::response& res) {
+  res.set_header("X-Content-Type-Options", "nosniff");
+  res.set_header("X-Frame-Options", "DENY");
+  res.set_header("Referrer-Policy", "no-referrer");
+  res.set_header("Content-Security-Policy",
+                 "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+                 "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+}
 
 bool isSafeFileName(const std::string& name) {
   if (name.empty() || name.size() > 100 || name[0] == '.') return false;
@@ -141,6 +179,10 @@ struct Server::Impl {
 
   void sendError(Conn* c, proto::ErrorCode code) {
     send(c, proto::encode(proto::ErrorMsg{code, proto::errorText(code)}));
+  }
+
+  void sendError(Conn* c, proto::ErrorCode code, const std::string& text) {
+    send(c, proto::encode(proto::ErrorMsg{code, text}));
   }
 
   proto::State buildState() const {
@@ -211,15 +253,23 @@ struct Server::Impl {
   // --------------------------------------------------------------- events --
 
   // Returns true if the connection must be closed (we close it only after releasing the mutex).
-  bool onOpen(Conn& conn) {
+  bool onOpen(Conn& conn, const std::string& ip) {
     std::lock_guard<std::mutex> lock(mtx);
     if (users.size() >= cfg.maxUsers) {
       sendError(&conn, proto::ErrorCode::ServerFull);
-      log("Rejected connection from " + conn.get_remote_ip() + ": server is full");
+      log("Rejected connection from " + ip + ": server is full");
+      return true;
+    }
+    // One address may not take all the places on the server.
+    std::size_t fromIp = 0;
+    for (const auto& kv : users) fromIp += kv.second.ip == ip ? 1 : 0;
+    if (fromIp >= cfg.maxPerIp) {
+      sendError(&conn, proto::ErrorCode::ServerFull, "Too many connections from your address");
+      log("Rejected connection from " + ip + ": too many connections from this address");
       return true;
     }
     User u;
-    u.ip = conn.get_remote_ip();
+    u.ip = ip;
     users.emplace(&conn, std::move(u));
     return false;
   }
@@ -260,7 +310,14 @@ struct Server::Impl {
       // lost the internet without closing the connection cleanly (a "ghost" in the channel).
       auto now = Clock::now();
       auto limit = std::chrono::seconds(cfg.idleTimeoutSec);
+      auto loginLimit = std::chrono::seconds(cfg.loginTimeoutSec);
       for (auto& kv : users) {
+        // A connection that never logs in only takes a place (even if it pings).
+        if (!kv.second.closing && !kv.second.loggedIn && now - kv.second.opened > loginLimit) {
+          log(kv.second.ip + ": did not log in within " + std::to_string(cfg.loginTimeoutSec) + " s, closing");
+          toClose.insert(kv.first);
+          continue;
+        }
         if (!kv.second.closing && now - kv.second.lastSeen > limit) {
           log((kv.second.loggedIn ? kv.second.name : kv.second.ip) + ": no response for " +
               std::to_string(cfg.idleTimeoutSec) + " s, closing");
@@ -398,8 +455,14 @@ struct Server::Impl {
       code = proto::JoinCode::NoSuchChannel;
     } else if (u.channel == m.channelId) {
       code = proto::JoinCode::Ok;  // already there
-    } else if (!it->second.cfg.password.empty() && it->second.cfg.password != m.password) {
+    } else if (!it->second.cfg.password.empty() && !sameSecret(m.password, it->second.cfg.password)) {
       code = proto::JoinCode::WrongPassword;
+      // Guessing passwords: after a few wrong tries the connection is closed.
+      if (++u.wrongPasswords >= cfg.maxWrongPasswords) {
+        sendError(&conn, proto::ErrorCode::RateLimited, "Too many wrong passwords");
+        log(u.name + " (" + u.ip + "): too many wrong passwords, closing");
+        return true;
+      }
     } else if (it->second.members.size() >= it->second.cfg.maxUsers) {
       code = proto::JoinCode::ChannelFull;
     }
@@ -505,8 +568,22 @@ struct Server::Impl {
 
     CROW_WEBSOCKET_ROUTE(app, "/ws")
         .max_payload(proto::kMaxMessage + 64)
+        // onaccept still has the HTTP request (and its headers); Crow calls onopen right
+        // after it, so the address is handed over through the connection's userdata.
+        .onaccept([](const crow::request& req, void** userdata) {
+          *userdata = new std::string(clientIp(req));
+          return true;
+        })
         .onopen([this](Conn& conn) {
-          if (onOpen(conn)) requestClose(conn);
+          std::string ip;
+          if (auto* p = static_cast<std::string*>(conn.userdata())) {
+            ip = *p;
+            delete p;
+            conn.userdata(nullptr);
+          } else {
+            ip = conn.get_remote_ip();
+          }
+          if (onOpen(conn, ip)) requestClose(conn);
         })
         .onclose([this](Conn& conn, const std::string& reason, uint16_t) { onClose(conn, reason); })
         .onerror([this](Conn& conn, const std::string& error) { onClose(conn, "error: " + error); })
@@ -523,10 +600,13 @@ struct Server::Impl {
         << ",\"protocol\":" << int(proto::kVersion) << "}";
       crow::response res(o.str());
       res.set_header("Content-Type", "application/json");
+      res.set_header("Cache-Control", "no-store");
+      addSecurityHeaders(res);
       return res;
     });
 
     CROW_ROUTE(app, "/")([this](const crow::request&, crow::response& res) {
+      addSecurityHeaders(res);
       if (cfg.webRoot.empty()) {
         res.set_header("Content-Type", "text/html; charset=utf-8");
         res.write(kBuiltinPage);
@@ -537,6 +617,7 @@ struct Server::Impl {
     });
 
     CROW_ROUTE(app, "/<string>")([this](const crow::request&, crow::response& res, const std::string& file) {
+      addSecurityHeaders(res);
       if (cfg.webRoot.empty() || !isSafeFileName(file)) {
         res.code = 404;
       } else {

@@ -5,6 +5,10 @@ small Discord or TeamSpeak that you host yourself. It is a student project:
 the code is kept simple and heavily commented, and most of the attention went
 into the **protocol that carries the voice**.
 
+**Official server: [dormick.hodzicmirza.com](https://dormick.hodzicmirza.com)**
+Open it in a browser for the web page and the app downloads, or type
+`dormick.hodzicmirza.com` into the desktop app (it is already filled in).
+
 ![Dormick, light theme](docs/images/light.png)
 
 
@@ -130,11 +134,38 @@ Debian, systemd and the tunnel is in
 
 ```
 dormick_server [--port 3000] [--bind 127.0.0.1] [--channels FILE] [--web DIR]
-               [--name NAME] [--max 64] [--timeout 30] [--quiet]
+               [--name NAME] [--max 64] [--max-per-ip 5] [--timeout 30] [--quiet]
 ```
 
 Channels are listed in a text file, one per line: `id | name | password | max_users`
 (see [deploy/channels.txt](deploy/channels.txt)).
+
+## Security
+
+What the server does to keep attackers out and keep it running:
+
+- **No open ports.** The server listens only on `127.0.0.1`; the only way in is
+  the Cloudflare Tunnel, which also does TLS (`wss://`, `https://`).
+- **Strict protocol.** Every message is checked byte by byte and never read
+  past its end; a malformed message closes the connection. Messages are at
+  most 4 KB. 20000 random messages are thrown at the decoders in the tests.
+- **Rate limits** for audio, chat and commands per connection.
+- **At most 5 connections per address** (the real address comes from
+  Cloudflare's `CF-Connecting-IP` header, trusted only from `127.0.0.1`), and
+  connections that do not log in within 10 s are closed, so nobody can fill
+  the server with empty connections.
+- **Channel passwords:** compared in constant time; after 5 wrong tries the
+  connection is closed.
+- **Web page:** only files from the web folder (no `..`, no hidden files),
+  with security headers (CSP, `X-Frame-Options`, `nosniff`).
+- **systemd sandbox:** its own user without a login, read-only file system,
+  no capabilities, a system call filter, memory and task limits
+  (`systemd-analyze security` score 1.3, "OK").
+- Checked with AddressSanitizer, UndefinedBehaviorSanitizer and
+  ThreadSanitizer.
+
+Details and extra Cloudflare settings are in
+[docs/server-and-cloudflare.md](docs/server-and-cloudflare.md#5-security).
 
 ## Repository layout
 

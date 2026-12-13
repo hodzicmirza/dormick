@@ -49,6 +49,8 @@ if(DORMICK_BUILD_SERVER)
   )
   target_include_directories(dormick_server_lib PUBLIC server)
   target_link_libraries(dormick_server_lib PUBLIC dormick_common crow_headers)
+  # Crow would otherwise also serve every file in a "static" folder; we do not need that.
+  target_compile_definitions(dormick_server_lib PRIVATE CROW_DISABLE_STATIC_DIR)
 
   add_executable(dormick_server server/main.cpp)
   target_link_libraries(dormick_server PRIVATE dormick_server_lib)

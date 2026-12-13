@@ -10,7 +10,7 @@ namespace dormick {
 //   Windows: %APPDATA%\dormick\settings.txt
 //   macOS:   ~/Library/Application Support/dormick/settings.txt
 struct Settings {
-  std::string server = "localhost:3000";
+  std::string server = "dormick.hodzicmirza.com";  // the official Dormick server
   std::string name;
   std::string inputDevice;    // device name; empty = default
   std::string outputDevice;

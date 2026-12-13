@@ -19,7 +19,7 @@ in GitHub Actions. The test framework is small and written in the project
 (`tests/check.h`): `TEST(name)`, `CHECK(cond)`, `CHECK_EQ(a, b)`,
 `REQUIRE(cond)`.
 
-## What is tested (63 tests)
+## What is tested (68 tests)
 
 ### `test_protocol`: the protocol (13)
 
@@ -63,7 +63,7 @@ silence without fake losses, skipping a large gap.
 A valid channel file, 8 kinds of invalid files (with the line number in the
 error message), command line arguments.
 
-### `test_integration`: a real server + real clients (26)
+### `test_integration`: a real server + real clients (31)
 
 Each test starts a real server on a random free port and connects real
 clients (`ClientCore`, the same code as in the GUI) over a real WebSocket.
@@ -94,6 +94,11 @@ clients (`ClientCore`, the same code as in the GUI) over a real WebSocket.
 | `port_in_use` | a second server on the same port does not start |
 | `ping_of_every_user` | each client gets the other's ping through `Pings`; when someone leaves, their ping disappears too |
 | `http_page_and_health` | `/`, `/health`, 404 |
+| `security_headers` | CSP, `X-Frame-Options` and `nosniff` on the web page |
+| `too_many_connections_from_one_address` | the third connection from one address is rejected with a clear reason |
+| `cloudflare_header_identifies_clients` | behind the tunnel, clients are told apart by `CF-Connecting-IP` |
+| `connection_without_login_closed` | a connection that only pings and never logs in is closed |
+| `password_guessing_closes_connection` | after too many wrong channel passwords the connection is closed |
 | `many_clients_at_once` | 15 clients send at the same time; each gets exactly 14 × 40 packets |
 | `full_audio_path_through_server` | tone -> Opus -> server -> jitter buffer -> decoder -> mixer; the level at the end is about -9 dB |
 
