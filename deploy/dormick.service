@@ -1,6 +1,6 @@
 # systemd service for the Dormick server.
 #
-# Install (see docs/server-i-cloudflare.md):
+# Install (see docs/server-and-cloudflare.md):
 #   sudo cp deploy/dormick.service /etc/systemd/system/
 #   sudo systemctl daemon-reload
 #   sudo systemctl enable --now dormick
