@@ -1,33 +1,54 @@
 name: Izgradnja i testovi
 
+# Svaki push: izgradnja, testovi i gotovi paketi (Artifacts).
+# Push taga v* (npr. v0.4.0): isto, plus GitHub Release sa paketima, koje
+# svako moze skinuti bez prijave na GitHub.
 on:
   push:
+    branches: ['**']
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   linux:
+    # Gradi se u Ubuntu 22.04 kontejneru: starija glibc znaci da program radi
+    # i na starijim sistemima (Debian 12, Ubuntu 22.04 i noviji).
     runs-on: ubuntu-24.04
+    container: ubuntu:22.04
     steps:
-      - uses: actions/checkout@v5
       - name: Biblioteke
+        env:
+          DEBIAN_FRONTEND: noninteractive
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ninja-build pkg-config libssl-dev libopus-dev portaudio19-dev \
+          apt-get update
+          apt-get install -y build-essential cmake ninja-build pkg-config git ca-certificates \
+            libssl-dev libopus-dev portaudio19-dev \
             libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl-dev
+      - uses: actions/checkout@v5
       - name: Konfiguracija
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
       - name: Izgradnja
         run: cmake --build build
       - name: Testovi
         run: ctest --test-dir build --output-on-failure
+      - name: Pakovanje
+        run: |
+          P=dormick-linux-x86_64
+          mkdir -p pkg/$P/web
+          cp build/dormick build/dormick_server build/dormick_bot pkg/$P/
+          strip pkg/$P/dormick pkg/$P/dormick_server pkg/$P/dormick_bot
+          cp deploy/channels.txt deploy/dormick.service deploy/cloudflared-config.yml pkg/$P/
+          cp web/index.html pkg/$P/web/
+          cp .github/release/README.txt pkg/$P/
+          tar -C pkg -czf $P.tar.gz $P
       - uses: actions/upload-artifact@v5
         with:
           name: dormick-linux
-          path: |
-            build/dormick
-            build/dormick_server
-            build/dormick_bot
+          path: dormick-linux-x86_64.tar.gz
 
   linux-sanitizeri:
     runs-on: ubuntu-24.04
@@ -55,12 +76,21 @@ jobs:
         run: cmake --build build --config Release --parallel
       - name: Testovi
         run: ctest --test-dir build -C Release --output-on-failure
+      - name: Pakovanje
+        shell: pwsh
+        run: |
+          $p = "dormick-windows-x64"
+          New-Item -ItemType Directory -Force -Path "pkg/$p" | Out-Null
+          Copy-Item build/Release/dormick.exe, build/Release/dormick_bot.exe, .github/release/README.txt "pkg/$p/"
+          # Visual C++ runtime uz program, da ne treba poseban instaler.
+          foreach ($dll in "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll") {
+            Copy-Item "C:/Windows/System32/$dll" "pkg/$p/"
+          }
+          Compress-Archive -Path "pkg/$p" -DestinationPath "$p.zip"
       - uses: actions/upload-artifact@v5
         with:
           name: dormick-windows
-          path: |
-            build/Release/dormick.exe
-            build/Release/dormick_bot.exe
+          path: dormick-windows-x64.zip
 
   macos:
     runs-on: macos-latest
@@ -75,8 +105,38 @@ jobs:
       - name: Testovi
         run: ctest --test-dir build --output-on-failure
       - name: Pakovanje
-        run: cd build && zip -r dormick-macos.zip dormick.app dormick_bot
+        run: |
+          P=dormick-macos-arm64
+          mkdir -p pkg/$P
+          cp -R build/dormick.app pkg/$P/
+          cp build/dormick_bot .github/release/README.txt pkg/$P/
+          cd pkg && zip -ry ../$P.zip $P
       - uses: actions/upload-artifact@v5
         with:
           name: dormick-macos
-          path: build/dormick-macos.zip
+          path: dormick-macos-arm64.zip
+
+  release:
+    # Samo za tag v*, i samo ako su svi buildovi i testovi prosli.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, linux-sanitizeri, windows, macos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          path: dist
+          merge-multiple: true
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          ls -la dist
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --title "Dormick $TAG" --notes-file .github/release-notes.md
+          fi

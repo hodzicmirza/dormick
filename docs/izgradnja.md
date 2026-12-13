@@ -88,9 +88,37 @@ pokretanju može blokirati. Desni klik na `dormick.app` -> *Open*, pa potvrdi.
 ## Gotovi programi sa GitHub-a
 
 Svaki push na GitHub pokreće GitHub Actions (`.github/workflows/build.yml`),
-koji izgradi projekat na Linuxu, Windowsu i macOS-u, pokrene testove i sačuva
-izgrađene programe kao "artifacts" (tab *Actions* -> zadnji build -> dno
-stranice).
+koji izgradi projekat na Linuxu, Windowsu i macOS-u, pokrene testove i
+napravi gotove pakete:
+
+| Paket | Sadržaj |
+|---|---|
+| `dormick-linux-x86_64.tar.gz` | klijent, server, bot, `channels.txt`, systemd servis, web stranica |
+| `dormick-windows-x64.zip` | klijent i bot, uz Visual C++ runtime DLL-ove (ne treba instaler) |
+| `dormick-macos-arm64.zip` | `dormick.app` i bot (Apple Silicon) |
+
+Uz svaki paket ide `README.txt` sa uputstvom. Linux paket se gradi u Ubuntu
+22.04 kontejneru: program uzima glibc iz sistema, a starija glibc pri
+izgradnji znači da radi i na starijim sistemima (Debian 12, Ubuntu 22.04 i
+noviji).
+
+### Nova verzija (Release)
+
+Paketi sa običnog pusha su u tabu *Actions* i za njih treba biti prijavljen
+na GitHub. Za javno preuzimanje se pravi tag:
+
+```bash
+git tag v0.5.0
+git push origin v0.5.0
+```
+
+Kad svi buildovi i testovi prođu, posao `release` napravi GitHub Release sa
+ta tri paketa i tekstom iz `.github/release-notes.md`. Ako neki test padne,
+Release se ne pravi.
+
+Linkovi oblika `https://github.com/hodzicmirza/dormick/releases/latest/download/IME_PAKETA` uvijek vode na zadnju verziju, pa ih koriste
+README i web stranica servera (dugme "Download" samo prepozna sistem
+posjetioca).
 
 ## Česte greške pri izgradnji
 

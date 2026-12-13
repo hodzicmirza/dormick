@@ -63,6 +63,8 @@
     padding: 11px;
   }
   .button:hover { background: #d95a62; }
+  .others { margin-top: 10px; font-size: 12px; color: #8c6b6d; text-align: center; }
+  .others a { color: #c9424b; }
   ol { color: #8c6b6d; padding-left: 18px; line-height: 1.6; }
 </style>
 </head>
@@ -85,10 +87,31 @@
     <div class="field" id="status">checking...</div>
     <div class="label">ADDRESS FOR THE APP</div>
     <div class="field" id="address"></div>
-    <a class="button" href="https://github.com/hodzicmirza/dormick/actions">Download the app</a>
+    <a class="button" id="download" href="https://github.com/hodzicmirza/dormick/releases/latest">Download the app</a>
+    <div class="others">
+      <a href="https://github.com/hodzicmirza/dormick/releases/latest/download/dormick-windows-x64.zip">Windows</a> |
+      <a href="https://github.com/hodzicmirza/dormick/releases/latest/download/dormick-macos-arm64.zip">macOS</a> |
+      <a href="https://github.com/hodzicmirza/dormick/releases/latest/download/dormick-linux-x86_64.tar.gz">Linux</a> |
+      <a href="https://github.com/hodzicmirza/dormick/releases/latest">all files</a>
+    </div>
   </div>
 </div>
 <script>
+  // Dugme za preuzimanje vodi direktno na fajl za sistem posjetioca.
+  // Link ".../releases/latest/download/IME" uvijek daje zadnju verziju.
+  (function () {
+    var base = "https://github.com/hodzicmirza/dormick/releases/latest/download/";
+    var ua = navigator.userAgent;
+    var file = null, name = null;
+    if (/Windows/.test(ua)) { file = "dormick-windows-x64.zip"; name = "Windows"; }
+    else if (/Mac OS X|Macintosh/.test(ua) && !/iPhone|iPad/.test(ua)) { file = "dormick-macos-arm64.zip"; name = "macOS"; }
+    else if (/Linux/.test(ua) && !/Android/.test(ua)) { file = "dormick-linux-x86_64.tar.gz"; name = "Linux"; }
+    if (file) {
+      var a = document.getElementById("download");
+      a.href = base + file;
+      a.textContent = "Download for " + name;
+    }
+  })();
   // The address for the desktop app is the same as the address of this page.
   document.getElementById("address").textContent = location.host;
   fetch("/health")

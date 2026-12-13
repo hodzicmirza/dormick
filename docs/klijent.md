@@ -13,7 +13,12 @@ crvenim bojama. Ovaj dokument objašnjava svaki dio prozora.
 Pri pokretanju se otvori prozor **Connect to server**. Kasnije se otvara iz
 menija *Connection -> Connect...* ili dugmetom sa utikačem na traci.
 
-1. Pokreni `dormick` (Windows: `dormick.exe`, macOS: `dormick.app`).
+1. Preuzmi aplikaciju sa stranice [Releases](https://github.com/hodzicmirza/dormick/releases/latest) (ili dugmetom
+   "Download" na web stranici servera), raspakuj je i pokreni `dormick`
+   (Windows: `dormick.exe`, macOS: `dormick.app`). Aplikacija nije potpisana:
+   na Windowsu klikni *More info -> Run anyway*, na macOS-u prvi put desni
+   klik -> *Open*. Na Linuxu prvo
+   `sudo apt install libopus0 libportaudio2 libgl1`.
 2. U polje **Server address** upiši adresu, npr. `dormick.tvojadomena.com`.
 3. U polje **Nickname** upiši nadimak (1-24 znaka, slova č ć š đ ž su u redu).
 4. Klikni **Connect** ili pritisni Enter.
