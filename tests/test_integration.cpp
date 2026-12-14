@@ -538,6 +538,9 @@ TEST(http_page_and_health) {
   auto res = http.get(base + "/", args);
   CHECK_EQ(res->statusCode, 200);
   CHECK(res->body.find("Dormick") != std::string::npos);
+  // The page is the web app built into the server: it speaks the protocol on /ws.
+  CHECK(res->body.find("Dormick web client") != std::string::npos);
+  CHECK(res->body.find("PROTOCOL_VERSION = " + std::to_string(int(proto::kVersion))) != std::string::npos);
 
   res = http.get(base + "/health", args);
   CHECK_EQ(res->statusCode, 200);
@@ -556,6 +559,7 @@ TEST(security_headers) {
   CHECK_EQ(res->headers["X-Content-Type-Options"], std::string("nosniff"));
   CHECK_EQ(res->headers["X-Frame-Options"], std::string("DENY"));
   CHECK(res->headers["Content-Security-Policy"].find("frame-ancestors 'none'") != std::string::npos);
+  CHECK(res->headers["Permissions-Policy"].find("microphone=(self)") != std::string::npos);
 }
 
 TEST(too_many_connections_from_one_address) {

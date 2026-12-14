@@ -1,3 +1,9 @@
+## What's new in 0.6
+
+- **Web app:** open the server's address in a browser (Chrome, Edge, Firefox)
+  and talk right there, with nothing to install. Browser and desktop users
+  meet in the same channels. The web app is built into the server.
+
 ## What's new in 0.5
 
 - The app connects to the official server **dormick.hodzicmirza.com** by default

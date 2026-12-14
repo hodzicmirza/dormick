@@ -6,8 +6,9 @@ the code is kept simple and heavily commented, and most of the attention went
 into the **protocol that carries the voice**.
 
 **Official server: [dormick.hodzicmirza.com](https://dormick.hodzicmirza.com)**
-Open it in a browser for the web page and the app downloads, or type
+Open it in a browser to talk right there (the **web app**), or type
 `dormick.hodzicmirza.com` into the desktop app (it is already filled in).
+Browser and desktop users meet in the same channels.
 
 ![Dormick, light theme](docs/images/light.png)
 
@@ -28,8 +29,11 @@ Open it in a browser for the web page and the app downloads, or type
   (connect, mute, deafen, leave channel, settings), a tree of channels and
   users, an info panel for whatever is selected, a log with the chat, and a
   status bar. There is also a dark theme. Shortcuts: F9 mute, F10 deafen.
-- One server address serves both the web page (`/`) and the WebSocket for the
-  app (`/ws`), so it runs behind a Cloudflare Tunnel without opening ports.
+- **Web app**: the same voice chat in the browser (Chrome, Edge, Firefox),
+  with nothing to install. It is built into the server and speaks the same
+  protocol as the desktop app. See [docs/web.md](docs/web.md).
+- One server address serves both the web app (`/`) and the WebSocket
+  (`/ws`), so it runs behind a Cloudflare Tunnel without opening ports.
 
 | Light red theme | Dark theme |
 |---|---|
@@ -121,7 +125,7 @@ opens an outgoing connection to Cloudflare, so no port forwarding is needed.
 One hostname does everything:
 
 ```
-https://dormick.example.com/        web page (browser)
+https://dormick.example.com/        web app (browser)
 wss://dormick.example.com/ws        WebSocket (desktop app)
 https://dormick.example.com/health  server status as JSON
 ```
@@ -206,4 +210,5 @@ them installed:
 | [docs/server-and-cloudflare.md](docs/server-and-cloudflare.md) | Debian, systemd, Cloudflare Tunnel, one domain for web and desktop |
 | [docs/building.md](docs/building.md) | Building on Linux, Windows and macOS |
 | [docs/client.md](docs/client.md) | Using the client, settings, troubleshooting |
+| [docs/web.md](docs/web.md) | The web app: browsers, how it works, security |
 | [docs/testing.md](docs/testing.md) | Tests, sanitizers, what testing found |

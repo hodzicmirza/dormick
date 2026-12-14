@@ -18,6 +18,10 @@
 #include "crow.h"
 #include "protocol.h"
 
+// Generated from web/index.html by cmake/EmbedFile.cmake.
+extern const unsigned char dormick_web_index_data[];
+extern const std::size_t dormick_web_index_size;
+
 namespace dormick {
 
 using Conn = crow::websocket::connection;
@@ -79,15 +83,11 @@ std::string lower(const std::string& s) {
   return out;
 }
 
-const char* kBuiltinPage = R"HTML(<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="utf-8"><title>Dormick</title>
-<style>body{font-family:monospace;background:#c0c0c0;margin:40px}
-.box{background:#fff;border:2px solid #000;padding:16px;max-width:560px}</style></head>
-<body><div class="box"><h2>Dormick server is running</h2>
-<p>To talk, open the desktop client and enter the address of this page as the server.</p>
-<p>The WebSocket endpoint is <code>/ws</code>.</p></div></body></html>
-)HTML";
+// The web app, built into the program from web/index.html (see CMakeLists.txt).
+const std::string& builtinPage() {
+  static const std::string page(reinterpret_cast<const char*>(dormick_web_index_data), dormick_web_index_size);
+  return page;
+}
 
 // Compares two strings in time that does not depend on where they differ,
 // so an attacker cannot guess a password one character at a time by timing.
@@ -120,8 +120,10 @@ void addSecurityHeaders(crow::response& res) {
   res.set_header("X-Content-Type-Options", "nosniff");
   res.set_header("X-Frame-Options", "DENY");
   res.set_header("Referrer-Policy", "no-referrer");
+  // The web app may use the microphone, but only on this site, never inside other pages.
+  res.set_header("Permissions-Policy", "microphone=(self), camera=(), geolocation=()");
   res.set_header("Content-Security-Policy",
-                 "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+                 "default-src 'self'; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; "
                  "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
 }
 
@@ -607,9 +609,11 @@ struct Server::Impl {
 
     CROW_ROUTE(app, "/")([this](const crow::request&, crow::response& res) {
       addSecurityHeaders(res);
+      // Always ask the server for the page again, so an update reaches everyone at once.
+      res.set_header("Cache-Control", "no-cache");
       if (cfg.webRoot.empty()) {
         res.set_header("Content-Type", "text/html; charset=utf-8");
-        res.write(kBuiltinPage);
+        res.write(builtinPage());
       } else {
         res.set_static_file_info_unsafe(cfg.webRoot + "/index.html");
       }

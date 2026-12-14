@@ -38,13 +38,15 @@ the tests and `dormick_bot` can use it, and why the integration tests test
 
 | Path | What |
 |---|---|
-| `GET /` | web page (`web/index.html`, or a built-in one if `--web` is not given) |
+| `GET /` | the web app (`web/index.html`, built into the server; `--web` can replace it) |
 | `GET /<file>` | other files from the web folder (only letters, digits, `.`, `-`, `_`) |
 | `GET /health` | JSON status: `{"status":"ok","users":3,"channels":5,"protocol":2}` |
 | `GET /ws` + Upgrade | WebSocket for clients |
 
 That is why one address, for example `dormick.example.com`, works both in a
-browser and in the desktop client.
+browser and in the desktop client. The web app ([web.md](web.md)) uses the
+same `/ws` and the same protocol, so the server does not know or care whether a
+user is in a browser or in the desktop app.
 
 ### State and locking
 

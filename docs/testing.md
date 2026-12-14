@@ -94,7 +94,7 @@ clients (`ClientCore`, the same code as in the GUI) over a real WebSocket.
 | `port_in_use` | a second server on the same port does not start |
 | `ping_of_every_user` | each client gets the other's ping through `Pings`; when someone leaves, their ping disappears too |
 | `http_page_and_health` | `/`, `/health`, 404 |
-| `security_headers` | CSP, `X-Frame-Options` and `nosniff` on the web page |
+| `security_headers` | CSP, `X-Frame-Options`, `nosniff` and `Permissions-Policy` on the web app |
 | `too_many_connections_from_one_address` | the third connection from one address is rejected with a clear reason |
 | `cloudflare_header_identifies_clients` | behind the tunnel, clients are told apart by `CF-Connecting-IP` |
 | `connection_without_login_closed` | a connection that only pings and never logs in is closed |
