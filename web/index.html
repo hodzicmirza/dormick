@@ -5,127 +5,1277 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dormick</title>
 <style>
+  :root {
+    --face: #f3dcdc;
+    --face-dark: #e8c6c7;
+    --well: #ffffff;
+    --well-alt: #fff5f5;
+    --hi: #ffffff;
+    --shadow: #b98a8d;
+    --border: #8c5a5e;
+    --text: #2a1617;
+    --dim: #8c6b6d;
+    --line: #d9b6b8;
+    --accent: #c9424b;
+    --accent-hover: #d95a62;
+    --green: #2ea05a;
+    --red: #d9403a;
+    --yellow: #c98a00;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
   body {
     margin: 0;
-    background: #f4e1e1;
+    background: var(--face);
     font-family: "DejaVu Sans", Verdana, Tahoma, sans-serif;
-    font-size: 14px;
-    color: #2a1617;
+    font-size: 13px;
+    color: var(--text);
   }
-  .bar {
-    background: #c9424b;
-    color: #fff;
-    height: 48px;
-    line-height: 48px;
-    padding: 0 18px;
-    font-size: 24px;
-    font-weight: bold;
+  button, input, select { font: inherit; color: inherit; }
+  .hidden { display: none !important; }
+
+  /* 3D borders like the desktop app: raised (light top-left) or sunken. */
+  .raised { border: 1px solid; border-color: var(--hi) var(--shadow) var(--shadow) var(--hi); }
+  .sunken { border: 1px solid; border-color: var(--shadow) var(--hi) var(--hi) var(--shadow); }
+
+  .btn {
+    background: var(--face);
+    border: 1px solid;
+    border-color: var(--hi) var(--shadow) var(--shadow) var(--hi);
+    padding: 5px 12px;
+    cursor: pointer;
   }
-  .page {
-    max-width: 860px;
-    margin: 56px auto;
-    padding: 0 20px;
-    display: flex;
-    gap: 48px;
-    flex-wrap: wrap;
+  .btn:hover { background: var(--face-dark); }
+  .btn:active { border-color: var(--shadow) var(--hi) var(--hi) var(--shadow); background: var(--face-dark); }
+  .btn:disabled { color: var(--dim); cursor: default; }
+  .btn.main { background: var(--accent); color: #fff; border-color: #e88a90 #8c2a31 #8c2a31 #e88a90; font-weight: bold; }
+  .btn.main:hover { background: var(--accent-hover); }
+  .btn.main:disabled { background: #d9a0a4; }
+  input[type=text], input[type=password], select {
+    background: var(--well);
+    border: 1px solid;
+    border-color: var(--shadow) var(--hi) var(--hi) var(--shadow);
+    padding: 6px 8px;
+    width: 100%;
   }
+
+  /* ---------------------------------------------------------- connect page */
+  .bar { background: var(--accent); color: #fff; height: 46px; line-height: 46px; padding: 0 18px; font-size: 22px; font-weight: bold; }
+  .page { max-width: 900px; margin: 48px auto; padding: 0 20px; display: flex; gap: 44px; flex-wrap: wrap; }
   .intro { flex: 1 1 320px; }
-  .intro h1 { color: #c9424b; font-size: 24px; margin: 18px 0 8px; }
-  .intro p { color: #8c6b6d; line-height: 1.5; }
-  .card {
-    flex: 0 0 340px;
-    background: #fff;
-    border: 1px solid #d9b6b8;
-    border-radius: 8px;
-    padding: 20px 24px;
+  .intro h1 { color: var(--accent); font-size: 24px; margin: 14px 0 8px; }
+  .intro p, .intro ol { color: var(--dim); line-height: 1.6; }
+  .intro ol { padding-left: 18px; }
+  .card { flex: 1 1 300px; max-width: 400px; background: var(--well); padding: 18px 22px; }
+  .card h2 { font-size: 15px; margin: 0 0 6px; }
+  .label { font-size: 11px; font-weight: bold; color: var(--dim); margin: 14px 0 4px; }
+  .ok { color: var(--green); font-weight: bold; }
+  .bad { color: var(--red); font-weight: bold; }
+  .warn { color: var(--yellow); }
+  .connect-btn { width: 100%; margin-top: 16px; padding: 9px; }
+  #connectError { margin-top: 10px; min-height: 18px; }
+  .downloads { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--dim); line-height: 1.6; }
+  .downloads a { color: var(--accent); }
+
+  /* ------------------------------------------------------------- main app */
+  #app { height: 100%; display: flex; flex-direction: column; }
+  .menubar { display: flex; align-items: center; gap: 14px; padding: 3px 8px; border-bottom: 1px solid var(--shadow); }
+  .menubar .brand { font-weight: bold; color: var(--accent); }
+  .menubar .spacer { flex: 1; }
+  .menubar a { color: var(--dim); font-size: 12px; }
+  .toolbar { display: flex; align-items: center; gap: 4px; padding: 4px 6px; border-bottom: 1px solid var(--shadow); }
+  .tool { width: 32px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: transparent; border: 1px solid transparent; cursor: pointer; }
+  .tool:hover { border-color: var(--hi) var(--shadow) var(--shadow) var(--hi); }
+  .tool.on { border-color: var(--shadow) var(--hi) var(--hi) var(--shadow); background: var(--face-dark); }
+  .tool.on.danger svg { color: var(--red); }
+  .tool:disabled { opacity: 0.4; cursor: default; }
+  .tool svg { width: 18px; height: 18px; }
+  .sep { width: 2px; height: 24px; margin: 0 4px; border-left: 1px solid var(--shadow); border-right: 1px solid var(--hi); }
+  .toolbar .spacer { flex: 1; }
+  .tx { display: flex; align-items: center; gap: 6px; padding: 0 8px; color: var(--dim); }
+  .tx .lamp { width: 11px; height: 11px; border-radius: 50%; background: #b9a3a4; border: 1px solid var(--border); }
+  .tx.on .lamp { background: #3fd474; }
+  .tx.on { color: var(--green); font-weight: bold; }
+
+  .panes { flex: 1; display: grid; grid-template-columns: minmax(240px, 1fr) minmax(260px, 1fr); grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); gap: 6px; padding: 6px; min-height: 0; }
+  .tree { background: var(--well); overflow: auto; padding: 4px 0; user-select: none; }
+  .info { background: var(--well); overflow: auto; }
+  .logbox { grid-column: 1 / 3; display: flex; flex-direction: column; min-height: 0; gap: 4px; }
+  .log { flex: 1; background: var(--well); overflow: auto; padding: 4px 8px; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+  .chatrow { display: flex; gap: 4px; }
+  .chatrow input { flex: 1; }
+
+  .row { display: flex; align-items: center; gap: 6px; height: 22px; padding-right: 8px; cursor: default; white-space: nowrap; }
+  .row:hover { background: var(--well-alt); }
+  .row.sel { background: var(--accent); color: #fff; }
+  .row.sel .dim, .row.sel .ping { color: #fff; }
+  .row .name { overflow: hidden; text-overflow: ellipsis; }
+  .row .grow { flex: 1; }
+  .row.mine .name { font-weight: bold; }
+  .row svg { width: 14px; height: 14px; flex: none; }
+  .row .ico-red { color: var(--red); }
+  .row.sel .ico-red { color: #fff; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: #c7b3b4; border: 1px solid var(--shadow); }
+  .dot.talk { background: #3fd474; border-color: #1d7a42; }
+  .dot.muted { background: var(--red); border-color: #8c2a31; }
+  .ping { font-size: 11px; }
+  .ping.g { color: var(--green); } .ping.y { color: var(--yellow); } .ping.r { color: var(--red); } .ping.n { color: var(--dim); }
+  .dim { color: var(--dim); }
+
+  .banner { background: linear-gradient(90deg, var(--accent), #f0a7ac); color: #fff; padding: 10px 14px; display: flex; justify-content: space-between; align-items: flex-end; }
+  .banner .logo { font-size: 22px; font-weight: bold; }
+  .banner .sub { font-size: 11px; opacity: 0.9; text-align: right; }
+  .infobody { padding: 10px 14px; }
+  .infobody h3 { margin: 0 0 8px; font-size: 15px; overflow-wrap: anywhere; }
+  .kv { display: grid; grid-template-columns: 110px 1fr; gap: 3px 8px; margin-bottom: 10px; }
+  .kv .k { color: var(--dim); }
+  .members { margin: 4px 0 10px; color: var(--dim); overflow-wrap: anywhere; }
+
+  .log .t { color: var(--dim); }
+  .log .sys { color: var(--green); }
+  .log .err { color: var(--red); }
+  .log .who { font-weight: bold; }
+
+  .statusbar { display: flex; gap: 3px; padding: 3px; border-top: 1px solid var(--hi); }
+  .statusbar span { padding: 2px 8px; border: 1px solid; border-color: var(--shadow) var(--hi) var(--hi) var(--shadow); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .statusbar span:first-child { flex: 1; }
+
+  /* ---------------------------------------------------------------- windows */
+  .overlay { position: fixed; inset: 0; background: rgba(60, 20, 24, 0.25); display: flex; align-items: center; justify-content: center; z-index: 10; }
+  .window { background: var(--face); min-width: 320px; max-width: 92vw; box-shadow: 2px 2px 0 rgba(0,0,0,0.25); }
+  .window .title { background: linear-gradient(90deg, var(--accent), #e07a81); color: #fff; font-weight: bold; padding: 4px 8px; display: flex; justify-content: space-between; }
+  .window .title button { background: none; border: none; color: #fff; cursor: pointer; font-weight: bold; }
+  .window .body { padding: 14px; }
+  .window .buttons { display: flex; justify-content: flex-end; gap: 6px; margin-top: 14px; }
+  .meter { position: relative; height: 16px; background: var(--well); margin: 6px 0; }
+  .meter .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--yellow); }
+  .meter .fill.over { background: var(--green); }
+  .meter .mark { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--text); }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .setting { margin-bottom: 12px; }
+  .setting .value { float: right; color: var(--dim); }
+
+  @media (max-width: 700px) {
+    .page { margin: 20px auto; gap: 20px; }
+    .card { order: -1; max-width: none; }
+    .panes { grid-template-columns: 1fr; grid-template-rows: auto auto minmax(220px, 1fr); }
+    .logbox { grid-column: 1; }
+    .tree { max-height: 40vh; }
+    .info { max-height: 30vh; }
+    .statusbar span:not(:first-child) { display: none; }
   }
-  .card h2 { font-size: 15px; margin: 0 0 4px; }
-  .label { font-size: 11px; font-weight: bold; color: #8c6b6d; margin-top: 16px; }
-  .field {
-    background: #fff8f8;
-    border: 1px solid #d9b6b8;
-    border-radius: 6px;
-    padding: 8px 10px;
-    margin-top: 4px;
-    font-family: "DejaVu Sans Mono", Consolas, monospace;
-  }
-  .ok { color: #2ea05a; font-weight: bold; }
-  .bad { color: #d9403a; font-weight: bold; }
-  .button {
-    display: block;
-    text-align: center;
-    margin-top: 20px;
-    background: #c9424b;
-    color: #fff;
-    font-weight: bold;
-    text-decoration: none;
-    border-radius: 6px;
-    padding: 11px;
-  }
-  .button:hover { background: #d95a62; }
-  .others { margin-top: 10px; font-size: 12px; color: #8c6b6d; text-align: center; }
-  .others a { color: #c9424b; }
-  ol { color: #8c6b6d; padding-left: 18px; line-height: 1.6; }
 </style>
 </head>
 <body>
-<div class="bar">dormick</div>
-<div class="page">
-  <div class="intro">
-    <h1>Talk with your friends.</h1>
-    <p>This is a Dormick voice chat server. To talk, use the desktop app
-       (Linux, Windows or macOS) and enter the address shown on the right.</p>
-    <ol>
-      <li>Download the app for your system.</li>
-      <li>Enter the server address and pick a name.</li>
-      <li>Click <b>Connect</b>, then double-click a voice channel.</li>
-    </ol>
-  </div>
-  <div class="card">
-    <h2>Server</h2>
-    <div class="label">STATUS</div>
-    <div class="field" id="status">checking...</div>
-    <div class="label">ADDRESS FOR THE APP</div>
-    <div class="field" id="address"></div>
-    <a class="button" id="download" href="https://github.com/hodzicmirza/dormick/releases/latest">Download the app</a>
-    <div class="others">
-      <a href="https://github.com/hodzicmirza/dormick/releases/latest/download/dormick-windows-x64.zip">Windows</a> |
-      <a href="https://github.com/hodzicmirza/dormick/releases/latest/download/dormick-macos-arm64.zip">macOS</a> |
-      <a href="https://github.com/hodzicmirza/dormick/releases/latest/download/dormick-linux-x86_64.tar.gz">Linux</a> |
-      <a href="https://github.com/hodzicmirza/dormick/releases/latest">all files</a>
+
+<!-- ============================================================ connect page -->
+<div id="connectPage">
+  <div class="bar">dormick</div>
+  <div class="page">
+    <div class="intro">
+      <h1>Talk with your friends.</h1>
+      <p>Dormick is a small voice chat with channels. You can use it right here in
+         the browser, or with the desktop app. Both meet in the same channels.</p>
+      <ol>
+        <li>Pick a nickname and click <b>Connect</b>.</li>
+        <li>Allow the microphone when the browser asks.</li>
+        <li>Double-click a voice channel and start talking.</li>
+      </ol>
+      <p class="dim">Tip: use headphones, so the others do not hear themselves.</p>
+    </div>
+    <div class="card raised">
+      <h2>Server</h2>
+      <div class="label">STATUS</div>
+      <div id="serverStatus">checking...</div>
+      <div class="label">NICKNAME</div>
+      <input type="text" id="nameInput" maxlength="24" placeholder="Your name" autocomplete="nickname">
+      <button class="btn main connect-btn" id="connectBtn">Connect</button>
+      <div id="connectError"></div>
+      <div id="browserNote" class="warn"></div>
+      <div class="downloads">
+        Prefer the desktop app? Address: <b id="addressText"></b><br>
+        <a id="downloadMain" href="https://github.com/hodzicmirza/dormick/releases/latest">Download the app</a> ·
+        <a href="https://github.com/hodzicmirza/dormick/releases/latest/download/dormick-windows-x64.zip">Windows</a> ·
+        <a href="https://github.com/hodzicmirza/dormick/releases/latest/download/dormick-macos-arm64.zip">macOS</a> ·
+        <a href="https://github.com/hodzicmirza/dormick/releases/latest/download/dormick-linux-x86_64.tar.gz">Linux</a>
+      </div>
     </div>
   </div>
 </div>
+
+<!-- ================================================================ main app -->
+<div id="app" class="hidden">
+  <div class="menubar">
+    <span class="brand">dormick</span>
+    <span class="dim">web</span>
+    <span class="spacer"></span>
+    <a href="https://github.com/hodzicmirza/dormick/releases/latest" target="_blank" rel="noopener">Desktop app</a>
+  </div>
+  <div class="toolbar">
+    <button class="tool" id="tDisconnect" title="Disconnect"></button>
+    <span class="sep"></span>
+    <button class="tool danger" id="tMute" title="Mute microphone (F9)"></button>
+    <button class="tool danger" id="tDeafen" title="Deafen (F10)"></button>
+    <button class="tool" id="tLeave" title="Leave channel"></button>
+    <span class="sep"></span>
+    <button class="tool" id="tSettings" title="Voice &amp; audio settings"></button>
+    <span class="spacer"></span>
+    <span class="tx" id="tx"><span class="lamp"></span><span id="txText">Offline</span></span>
+  </div>
+  <div class="panes">
+    <div class="tree sunken" id="tree"></div>
+    <div class="info sunken">
+      <div class="banner"><span class="logo">dormick</span><span class="sub"><span id="bannerName"></span><br><span id="bannerAddr"></span></span></div>
+      <div class="infobody" id="infoBody"></div>
+    </div>
+    <div class="logbox">
+      <div class="log sunken" id="log"></div>
+      <form class="chatrow" id="chatForm" autocomplete="off">
+        <input type="text" id="chatInput" maxlength="500" placeholder="Join a voice channel to chat">
+        <button class="btn" id="sendBtn" type="submit">Send</button>
+      </form>
+    </div>
+  </div>
+  <div class="statusbar">
+    <span id="sbConn">Not connected</span>
+    <span id="sbChannel">Not in a channel</span>
+    <span id="sbPing">Ping: -</span>
+    <span id="sbMic">Mic on</span>
+  </div>
+</div>
+
+<!-- ============================================================ password window -->
+<div class="overlay hidden" id="pwWindow">
+  <div class="window raised">
+    <div class="title"><span>Channel password</span><button data-close>×</button></div>
+    <div class="body">
+      <div id="pwText" style="margin-bottom:8px"></div>
+      <input type="password" id="pwInput" maxlength="32">
+      <div class="buttons">
+        <button class="btn" data-close>Cancel</button>
+        <button class="btn main" id="pwOk">Join</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ settings window -->
+<div class="overlay hidden" id="setWindow">
+  <div class="window raised" style="width:420px">
+    <div class="title"><span>Voice &amp; audio</span><button data-close>×</button></div>
+    <div class="body">
+      <div class="setting">
+        <div>Input device (microphone):</div>
+        <select id="sDevice"></select>
+      </div>
+      <div class="setting">
+        <div>Voice activation level: <span class="value" id="sVadValue"></span></div>
+        <div class="meter sunken"><div class="fill" id="sMeter"></div><div class="mark" id="sMark"></div></div>
+        <input type="range" id="sVad" min="-70" max="0" step="1">
+        <div class="dim" style="font-size:11px">Sound quieter than the line is not sent. Move it left if people cannot hear the start of your sentences, right if they hear your keyboard.</div>
+      </div>
+      <div class="setting">
+        <div>Microphone gain: <span class="value" id="sGainValue"></span></div>
+        <input type="range" id="sGain" min="0" max="4" step="0.1">
+      </div>
+      <div class="setting">
+        <div>Output volume: <span class="value" id="sVolValue"></span></div>
+        <input type="range" id="sVol" min="0" max="2" step="0.05">
+      </div>
+      <div class="dim" id="sStats" style="font-size:11px"></div>
+      <div class="buttons"><button class="btn main" data-close>Close</button></div>
+    </div>
+  </div>
+</div>
+
 <script>
-  // The download button points straight to the file for the visitor's system.
-  // A link ".../releases/latest/download/NAME" always gives the newest version.
-  (function () {
-    var base = "https://github.com/hodzicmirza/dormick/releases/latest/download/";
-    var ua = navigator.userAgent;
-    var file = null, name = null;
-    if (/Windows/.test(ua)) { file = "dormick-windows-x64.zip"; name = "Windows"; }
-    else if (/Mac OS X|Macintosh/.test(ua) && !/iPhone|iPad/.test(ua)) { file = "dormick-macos-arm64.zip"; name = "macOS"; }
-    else if (/Linux/.test(ua) && !/Android/.test(ua)) { file = "dormick-linux-x86_64.tar.gz"; name = "Linux"; }
-    if (file) {
-      var a = document.getElementById("download");
-      a.href = base + file;
-      a.textContent = "Download for " + name;
+"use strict";
+
+// =============================================================================
+// Dormick web client.
+//
+// It speaks exactly the same binary protocol as the desktop app (see
+// docs/protocol.md), over the same WebSocket at /ws, so browser and desktop
+// users meet in the same channels. Voice uses WebCodecs (Opus) and an
+// AudioWorklet that mixes everyone who speaks.
+// =============================================================================
+
+// ----------------------------------------------------------------- protocol --
+const PROTOCOL_VERSION = 2;
+const NO_PING = 0xFFFF;
+const T = {
+  Hello: 0x01, Join: 0x02, Leave: 0x03, Audio: 0x04, Chat: 0x05, Ping: 0x06, Status: 0x07,
+  Welcome: 0x81, Error: 0x82, State: 0x83, JoinResult: 0x84, AudioOut: 0x85,
+  ChatOut: 0x86, Info: 0x87, Pong: 0x88, Pings: 0x89,
+};
+const FLAG_MUTED = 0x01;
+const FLAG_DEAF = 0x02;
+const JOIN_TEXT = ["Joined the channel", "That channel does not exist", "Wrong password", "The channel is full"];
+const ERROR_TEXT = {
+  1: "Malformed message", 2: "This client version is not supported by the server",
+  3: "Invalid name (1-24 characters, no spaces at the start or end)", 4: "That name is already taken",
+  5: "You have to log in first", 6: "You are not in a channel", 7: "You are sending too fast, slow down",
+  8: "The server is full",
+};
+const utf8 = new TextEncoder();
+const fromUtf8 = new TextDecoder("utf-8", { fatal: true });
+
+// Writes numbers (big-endian) and strings into a message.
+class Writer {
+  constructor(type) { this.b = [type]; }
+  u8(v) { this.b.push(v & 255); return this; }
+  u16(v) { this.b.push((v >>> 8) & 255, v & 255); return this; }
+  u32(v) { return this.u16((v >>> 16) & 0xFFFF).u16(v & 0xFFFF); }
+  bytes(a) { for (const x of a) this.b.push(x); return this; }
+  str8(s) { const d = utf8.encode(s); return this.u8(d.length).bytes(d); }
+  str16(s) { const d = utf8.encode(s); return this.u16(d.length).bytes(d); }
+  done() { return new Uint8Array(this.b); }
+}
+
+// Reads a message. It never reads past the end: then ok becomes false.
+class Reader {
+  constructor(buf) { this.d = new Uint8Array(buf); this.p = 1; this.ok = true; }
+  has(n) { if (this.p + n > this.d.length) { this.ok = false; return false; } return true; }
+  u8() { return this.has(1) ? this.d[this.p++] : 0; }
+  u16() { if (!this.has(2)) return 0; const v = (this.d[this.p] << 8) | this.d[this.p + 1]; this.p += 2; return v; }
+  u32() { const hi = this.u16(); const lo = this.u16(); return (hi * 65536 + lo) >>> 0; }
+  str(n) {
+    if (!this.has(n)) return "";
+    const s = this.d.subarray(this.p, this.p + n);
+    this.p += n;
+    try { return fromUtf8.decode(s); } catch (e) { this.ok = false; return ""; }
+  }
+  str8() { return this.str(this.u8()); }
+  str16() { return this.str(this.u16()); }
+  rest() { const s = this.d.slice(this.p); this.p = this.d.length; return s; }
+  end() { return this.ok && this.p === this.d.length; }
+}
+
+function readUser(r) { return { id: r.u16(), flags: r.u8(), name: r.str8() }; }
+
+// Turns a server message into an object, or null if it is not valid.
+function decode(buf) {
+  const r = new Reader(buf);
+  if (r.d.length < 1) return null;
+  const type = r.d[0];
+  const m = { type };
+  switch (type) {
+    case T.Welcome: m.userId = r.u16(); m.serverName = r.str8(); break;
+    case T.Error: m.code = r.u8(); m.text = r.str16(); break;
+    case T.State: {
+      m.channels = [];
+      const n = r.u8();
+      for (let i = 0; i < n && r.ok; i++) {
+        const c = { id: r.u8(), hasPassword: r.u8() !== 0, maxUsers: r.u8(), name: r.str8(), users: [] };
+        const nu = r.u8();
+        for (let j = 0; j < nu && r.ok; j++) c.users.push(readUser(r));
+        m.channels.push(c);
+      }
+      m.lobby = [];
+      const nl = r.u16();
+      for (let i = 0; i < nl && r.ok; i++) m.lobby.push(readUser(r));
+      break;
     }
-  })();
-  // The address for the desktop app is the same as the address of this page.
-  document.getElementById("address").textContent = location.host;
-  fetch("/health")
-    .then(function (r) { return r.json(); })
-    .then(function (d) {
-      var el = document.getElementById("status");
-      el.className = "field ok";
-      el.textContent = "online (" + d.users + " users, " + d.channels + " channels)";
-    })
-    .catch(function () {
-      var el = document.getElementById("status");
-      el.className = "field bad";
-      el.textContent = "not responding";
+    case T.JoinResult: m.code = r.u8(); m.channelId = r.u8(); break;
+    case T.AudioOut:
+      m.sender = r.u16(); m.seq = r.u16(); m.opus = r.rest();
+      if (m.opus.length < 1) return null;
+      break;
+    case T.ChatOut: m.channelId = r.u8(); m.sender = r.u16(); m.name = r.str8(); m.text = r.str16(); break;
+    case T.Info: m.text = r.str16(); break;
+    case T.Pong: m.token = r.u32(); break;
+    case T.Pings: {
+      m.entries = [];
+      const n = r.u16();
+      for (let i = 0; i < n && r.ok; i++) m.entries.push({ id: r.u16(), ms: r.u16() });
+      break;
+    }
+    default: return null;
+  }
+  return r.end() ? m : null;
+}
+
+// Same rules as the server: 1-24 bytes, no control characters, no spaces at the ends.
+function isValidName(name) {
+  const bytes = utf8.encode(name).length;
+  if (bytes < 1 || bytes > 24) return false;
+  if (name.trim() !== name) return false;
+  return !/[\u0000-\u001f\u007f]/.test(name);
+}
+
+// -------------------------------------------------------------------- state --
+const app = {
+  ws: null,
+  state: "offline",            // offline | connecting | loggingIn | connected
+  myId: 0,
+  myName: "",
+  serverName: "",
+  channels: [],
+  lobby: [],
+  channel: 0,                  // 0 = not in a channel
+  pings: new Map(),            // user ID -> ms (from the server)
+  myPing: -1,
+  lastRtt: NO_PING,
+  muted: false,
+  deafened: false,
+  sel: { kind: "server", id: 0 },
+  pingTimer: 0,
+  joinWanted: 0,               // channel waiting for a password
+};
+
+const settings = {
+  name: "", vad: -45, gain: 1, volume: 1, device: "",
+  load() {
+    try {
+      const s = JSON.parse(localStorage.getItem("dormick") || "{}");
+      if (typeof s.name === "string") this.name = s.name.slice(0, 24);
+      if (Number.isFinite(s.vad)) this.vad = Math.max(-70, Math.min(0, s.vad));
+      if (Number.isFinite(s.gain)) this.gain = Math.max(0, Math.min(4, s.gain));
+      if (Number.isFinite(s.volume)) this.volume = Math.max(0, Math.min(2, s.volume));
+      if (typeof s.device === "string") this.device = s.device;
+    } catch (e) {}
+  },
+  save() {
+    const { name, vad, gain, volume, device } = this;
+    try { localStorage.setItem("dormick", JSON.stringify({ name, vad, gain, volume, device })); } catch (e) {}
+  },
+};
+
+const $ = (id) => document.getElementById(id);
+
+// ------------------------------------------------------------------- icons --
+const ICONS = {
+  power: '<path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  micOff: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M3 3l18 18"/>',
+  head: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="7" rx="1"/><rect x="17" y="14" width="4" height="7" rx="1"/>',
+  headOff: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="7" rx="1"/><rect x="17" y="14" width="4" height="7" rx="1"/><path d="M3 3l18 18"/>',
+  leave: '<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+  server: '<rect x="4" y="4" width="16" height="7" rx="1"/><rect x="4" y="13" width="16" height="7" rx="1"/><path d="M8 7.5h.01M8 16.5h.01"/>',
+  speaker: '<path d="M4 10v4h4l5 4V6L8 10H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  users: '<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M18 20a6 6 0 0 0-3-5"/>',
+};
+// Icons are fixed strings from above, never text from the network.
+function icon(name, cls) {
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"' +
+         (cls ? ' class="' + cls + '"' : "") + ">" + ICONS[name] + "</svg>";
+}
+
+// ------------------------------------------------------------------ helpers --
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;   // textContent: names and chat are never HTML
+  return e;
+}
+function nowHHMM() {
+  const d = new Date();
+  return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+}
+function pingOf(id) {
+  if (id === app.myId) return app.myPing;
+  const v = app.pings.get(id);
+  return v === undefined || v === NO_PING ? -1 : v;
+}
+function pingClass(ms) { return ms < 0 ? "n" : ms < 80 ? "g" : ms < 160 ? "y" : "r"; }
+function pingText(ms) { return ms < 0 ? "- ms" : ms + " ms"; }
+function findChannel(id) { return app.channels.find((c) => c.id === id); }
+function findUser(id) {
+  for (const c of app.channels) for (const u of c.users) if (u.id === id) return { user: u, channel: c.id };
+  for (const u of app.lobby) if (u.id === id) return { user: u, channel: 0 };
+  return null;
+}
+function userCount() { return app.channels.reduce((n, c) => n + c.users.length, 0) + app.lobby.length; }
+
+// ---------------------------------------------------------------------- log --
+function addLog(kind, text, who) {
+  const log = $("log");
+  const line = el("div");
+  line.appendChild(el("span", "t", "[" + nowHHMM() + "] "));
+  if (who) {
+    line.appendChild(el("span", "who", who + ": "));
+    line.appendChild(el("span", "", text));
+  } else {
+    line.appendChild(el("span", kind === "error" ? "err" : "sys", text));
+  }
+  const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 30;
+  log.appendChild(line);
+  while (log.childNodes.length > 500) log.removeChild(log.firstChild);
+  if (atBottom) log.scrollTop = log.scrollHeight;
+}
+
+// ------------------------------------------------------------------ network --
+function send(bytes) {
+  if (app.ws && app.ws.readyState === WebSocket.OPEN) app.ws.send(bytes);
+}
+
+function connect() {
+  if (app.state !== "offline") return;
+  const name = $("nameInput").value.trim();
+  if (!isValidName(name)) {
+    showConnectError("Invalid name (1-24 characters, no spaces at the start or end)");
+    return;
+  }
+  settings.name = name;
+  settings.save();
+  app.myName = name;
+  showConnectError("");
+  $("connectBtn").disabled = true;
+  $("connectBtn").textContent = "Connecting...";
+
+  // Audio must be started from a click, so it starts here (it may fail: then chat only).
+  voice.start();
+
+  const url = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
+  let ws;
+  try { ws = new WebSocket(url); } catch (e) { showConnectError("Cannot connect: " + e.message); resetConnectButton(); return; }
+  ws.binaryType = "arraybuffer";
+  app.ws = ws;
+  app.state = "connecting";
+  ws.onopen = () => {
+    app.state = "loggingIn";
+    send(new Writer(T.Hello).u8(PROTOCOL_VERSION).str8(name).done());
+  };
+  ws.onmessage = (ev) => {
+    if (!(ev.data instanceof ArrayBuffer)) return;
+    const m = decode(ev.data);
+    if (m) handle(m);
+  };
+  ws.onclose = () => onDisconnected(ws);
+  ws.onerror = () => {};
+}
+
+function disconnect() {
+  if (app.ws) { app.userClosed = true; app.ws.close(1000); }
+}
+
+function resetConnectButton() {
+  $("connectBtn").disabled = false;
+  $("connectBtn").textContent = "Connect";
+}
+
+function onDisconnected(ws) {
+  if (ws !== app.ws) return;
+  const state = app.state;
+  clearInterval(app.pingTimer);
+  app.ws = null;
+  app.state = "offline";
+  app.channel = 0;
+  app.channels = [];
+  app.lobby = [];
+  app.pings.clear();
+  app.myPing = -1;
+  voice.clearSpeakers();
+  resetConnectButton();
+  if (!app.userClosed && !$("connectError").textContent) {
+    showConnectError(state === "connected" ? "Connection lost" : "Could not connect to the server");
+  }
+  app.userClosed = false;
+  showPage("connect");
+  refreshStatus();
+}
+
+function showConnectError(text) {
+  $("connectError").textContent = text;
+  $("connectError").className = text ? "bad" : "";
+}
+
+function sendPing() {
+  const token = Math.floor(performance.now()) >>> 0;
+  send(new Writer(T.Ping).u32(token).u16(app.lastRtt).done());
+}
+
+function sendStatus() {
+  send(new Writer(T.Status).u8((app.muted ? FLAG_MUTED : 0) | (app.deafened ? FLAG_DEAF : 0)).done());
+}
+
+function handle(m) {
+  switch (m.type) {
+    case T.Welcome:
+      app.state = "connected";
+      app.myId = m.userId;
+      app.serverName = m.serverName;
+      showConnectError("");
+      $("log").textContent = "";
+      showPage("app");
+      addLog("sys", "Connected to " + m.serverName + " as " + app.myName + ".");
+      if (voice.note) addLog("error", voice.note);
+      sendPing();
+      app.pingTimer = setInterval(sendPing, 2000);
+      if (app.muted || app.deafened) sendStatus();
+      render();
+      break;
+    case T.Error: {
+      const text = m.text && m.text.length <= 200 ? m.text : (ERROR_TEXT[m.code] || "Error");
+      if (app.state !== "connected") showConnectError(text);
+      else addLog("error", "Error: " + text);
+      break;
+    }
+    case T.State: {
+      app.channels = m.channels;
+      app.lobby = m.lobby;
+      const me = findUser(app.myId);
+      const before = app.channel;
+      app.channel = me ? me.channel : 0;
+      if (before !== app.channel) voice.clearSpeakers();
+      // Only people in my channel can be heard; forget the others.
+      const ch = findChannel(app.channel);
+      voice.keepOnly(ch ? ch.users.map((u) => u.id).filter((id) => id !== app.myId) : []);
+      if (app.sel.kind !== "server" && !(app.sel.kind === "channel" ? findChannel(app.sel.id) : findUser(app.sel.id))) {
+        app.sel = { kind: "server", id: 0 };
+      }
+      render();
+      break;
+    }
+    case T.JoinResult:
+      if (m.code === 0) {
+        const c = findChannel(m.channelId);
+        addLog("sys", "You joined '" + (c ? c.name : m.channelId) + "'.");
+      } else {
+        addLog("error", JOIN_TEXT[m.code] || "Could not join the channel");
+      }
+      break;
+    case T.AudioOut:
+      voice.onPacket(m.sender, m.opus);
+      break;
+    case T.ChatOut:
+      if (m.channelId === app.channel) addLog("chat", m.text, m.name);
+      break;
+    case T.Info:
+      addLog("sys", m.text);
+      break;
+    case T.Pong: {
+      const rtt = ((Math.floor(performance.now()) >>> 0) - m.token) >>> 0;
+      if (rtt < 60000) { app.myPing = rtt; app.lastRtt = rtt; }
+      refreshStatus();
+      break;
+    }
+    case T.Pings:
+      app.pings = new Map(m.entries.map((e) => [e.id, e.ms]));
+      renderTree();
+      if (app.sel.kind !== "channel") renderInfo();
+      break;
+  }
+}
+
+// -------------------------------------------------------------------- audio --
+// The AudioWorklet runs in the browser's audio thread. It hands microphone
+// samples to the page, and it plays a small buffer (60 ms) for every speaker,
+// mixed together. It is loaded from a Blob, so the page stays one file.
+const WORKLET = `
+class DormickIO extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.speakers = new Map();
+    this.target = 2880;
+    this.max = 24000;
+    this.mic = new Float32Array(1024);
+    this.micLen = 0;
+    this.port.onmessage = (e) => {
+      const m = e.data;
+      if (m.t === "pcm") {
+        let s = this.speakers.get(m.id);
+        if (!s) { s = { q: [], off: 0, len: 0, buffering: true }; this.speakers.set(m.id, s); }
+        s.q.push(m.pcm);
+        s.len += m.pcm.length;
+        // Too much waiting: the delay would only grow. Drop the oldest audio.
+        while (s.len > this.max && s.q.length > 1) { const h = s.q.shift(); s.len -= h.length - s.off; s.off = 0; }
+      } else if (m.t === "cfg") {
+        this.target = m.target; this.max = m.max;
+      } else if (m.t === "keep") {
+        for (const id of this.speakers.keys()) if (!m.ids.includes(id)) this.speakers.delete(id);
+      } else if (m.t === "clear") {
+        this.speakers.clear();
+      }
+    };
+  }
+  process(inputs, outputs) {
+    const inp = inputs[0] && inputs[0][0];
+    if (inp) {
+      this.mic.set(inp, this.micLen);
+      this.micLen += inp.length;
+      if (this.micLen >= 512) { this.port.postMessage(this.mic.slice(0, this.micLen)); this.micLen = 0; }
+    }
+    const out = outputs[0][0];
+    out.fill(0);
+    for (const s of this.speakers.values()) {
+      if (s.buffering) { if (s.len >= this.target) s.buffering = false; else continue; }
+      let i = 0;
+      while (i < out.length && s.q.length) {
+        const h = s.q[0];
+        const n = Math.min(out.length - i, h.length - s.off);
+        for (let k = 0; k < n; k++) out[i + k] += h[s.off + k];
+        i += n; s.off += n; s.len -= n;
+        if (s.off >= h.length) { s.q.shift(); s.off = 0; }
+      }
+      if (i < out.length) s.buffering = true;
+    }
+    for (let i = 0; i < out.length; i++) out[i] = Math.max(-1, Math.min(1, out[i]));
+    return true;
+  }
+}
+registerProcessor("dormick-io", DormickIO);
+`;
+
+// Streaming linear resampler (the sound card may not run at 48 kHz).
+class Resampler {
+  constructor(from, to) { this.step = from / to; this.pos = 0; this.last = 0; this.same = from === to; }
+  run(input) {
+    if (this.same || input.length === 0) return input;
+    const out = [];
+    let pos = this.pos;
+    while (pos < input.length - 1) {
+      const i = Math.floor(pos);
+      const f = pos - i;
+      const a = i < 0 ? this.last : input[i];
+      out.push(a + (input[i + 1] - a) * f);
+      pos += this.step;
+    }
+    this.pos = pos - input.length;
+    this.last = input[input.length - 1];
+    return Float32Array.from(out);
+  }
+}
+
+const RATE = 48000;
+const FRAME = 960;           // 20 ms at 48 kHz
+const HANG_FRAMES = 20;      // keep sending 400 ms after the last loud frame
+
+const voice = {
+  supported: typeof AudioEncoder !== "undefined" && typeof AudioDecoder !== "undefined" &&
+             typeof AudioWorkletNode !== "undefined" && window.isSecureContext,
+  ctx: null, node: null, gain: null, stream: null, source: null,
+  encoder: null, encoderReady: false, decoders: new Map(),
+  note: "",                  // a problem to show in the log
+  micOk: false,
+  frame: new Float32Array(FRAME), frameLen: 0, inRs: null, ts: 0,
+  seq: 0, hang: 0, levelDb: -100, lastSent: 0,
+  lastVoice: new Map(),      // speaker ID -> time of the last packet
+  stats: { sent: 0, received: 0, decoded: 0 },
+
+  async start() {
+    if (this.ctx) { this.ctx.resume(); return; }
+    if (!this.supported) {
+      this.note = !window.isSecureContext
+        ? "Voice needs HTTPS (or localhost). Text chat works."
+        : "This browser cannot do voice (no Opus in WebCodecs). Text chat works. Use Chrome, Edge or Firefox, or the desktop app.";
+      return;
+    }
+    try {
+      this.ctx = new AudioContext({ latencyHint: "interactive" });
+      const url = URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" }));
+      await this.ctx.audioWorklet.addModule(url);
+      URL.revokeObjectURL(url);
+      this.node = new AudioWorkletNode(this.ctx, "dormick-io", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
+      const r = this.ctx.sampleRate;
+      this.node.port.postMessage({ t: "cfg", target: Math.round(0.06 * r), max: Math.round(0.5 * r) });
+      this.node.port.onmessage = (e) => this.onMic(e.data);
+      this.gain = this.ctx.createGain();
+      this.gain.gain.value = settings.volume;
+      this.node.connect(this.gain).connect(this.ctx.destination);
+      this.inRs = new Resampler(r, RATE);
+      await this.setupEncoder();
+      await this.openMic();
+    } catch (e) {
+      this.note = "Audio could not start: " + e.message;
+    }
+    if (this.note && app.state === "connected") addLog("error", this.note);
+  },
+
+  async setupEncoder() {
+    const base = { codec: "opus", sampleRate: RATE, numberOfChannels: 1, bitrate: 32000 };
+    const configs = [
+      Object.assign({}, base, { opus: { frameDuration: 20000, complexity: 8 } }),
+      Object.assign({}, base, { opus: { frameDuration: 20000 } }),
+      base,
+    ];
+    for (const c of configs) {
+      try {
+        const s = await AudioEncoder.isConfigSupported(c);
+        if (!s.supported) continue;
+        this.encoder = new AudioEncoder({
+          output: (chunk) => this.onEncoded(chunk),
+          error: (e) => { this.note = "Opus encoder: " + e.message; this.encoderReady = false; },
+        });
+        this.encoder.configure(c);
+        this.encoderReady = true;
+        return;
+      } catch (e) { /* try the next one */ }
+    }
+    this.note = "This browser cannot encode Opus, so you can listen but not talk. Try Chrome, Edge or Firefox.";
+  },
+
+  async openMic() {
+    if (this.source) { this.source.disconnect(); this.source = null; }
+    if (this.stream) { this.stream.getTracks().forEach((t) => t.stop()); this.stream = null; }
+    const audio = { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+    if (settings.device) audio.deviceId = { exact: settings.device };
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({ audio });
+    } catch (e) {
+      if (settings.device) { settings.device = ""; return this.openMic(); }
+      this.micOk = false;
+      this.note = "No microphone (" + (e.message || e.name) + "). You can listen and chat.";
+      refreshStatus();
+      return;
+    }
+    this.source = this.ctx.createMediaStreamSource(this.stream);
+    this.source.connect(this.node);
+    this.micOk = true;
+    if (this.note.startsWith("No microphone")) this.note = "";
+    refreshStatus();
+  },
+
+  // Microphone samples from the worklet: resample to 48 kHz and cut into 20 ms frames.
+  onMic(samples) {
+    const s = this.inRs.run(samples);
+    let i = 0;
+    while (i < s.length) {
+      const n = Math.min(FRAME - this.frameLen, s.length - i);
+      this.frame.set(s.subarray(i, i + n), this.frameLen);
+      this.frameLen += n;
+      i += n;
+      if (this.frameLen === FRAME) { this.onFrame(this.frame); this.frameLen = 0; }
+    }
+  },
+
+  onFrame(frame) {
+    const g = settings.gain;
+    const pcm = new Float32Array(FRAME);
+    let sum = 0;
+    for (let i = 0; i < FRAME; i++) {
+      const v = Math.max(-1, Math.min(1, frame[i] * g));
+      pcm[i] = v;
+      sum += v * v;
+    }
+    const rms = Math.sqrt(sum / FRAME);
+    this.levelDb = rms > 1e-9 ? 20 * Math.log10(rms) : -100;
+
+    // VAD: send only while someone speaks (and a little after).
+    let speak = false;
+    if (this.levelDb > settings.vad) { this.hang = HANG_FRAMES; speak = true; }
+    else if (this.hang > 0) { this.hang--; speak = true; }
+    if (!speak || app.muted || app.deafened || app.channel === 0 || app.state !== "connected") return;
+    if (!this.encoderReady || this.encoder.state !== "configured" || this.encoder.encodeQueueSize > 5) return;
+    const data = new AudioData({ format: "f32", sampleRate: RATE, numberOfFrames: FRAME, numberOfChannels: 1, timestamp: this.ts, data: pcm });
+    this.ts += 20000;
+    this.encoder.encode(data);
+    data.close();
+  },
+
+  onEncoded(chunk) {
+    if (app.channel === 0 || app.muted || app.deafened) return;
+    const opus = new Uint8Array(chunk.byteLength);
+    chunk.copyTo(opus);
+    if (opus.length < 1 || opus.length > 1275) return;
+    send(new Writer(T.Audio).u16(this.seq).bytes(opus).done());
+    // seq grows only with packets that are really sent (see docs/audio.md).
+    this.seq = (this.seq + 1) & 0xFFFF;
+    this.stats.sent++;
+    this.lastSent = performance.now();
+  },
+
+  decoderFor(id) {
+    let d = this.decoders.get(id);
+    if (d) return d;
+    d = { ts: 0, rs: new Resampler(RATE, this.ctx.sampleRate) };
+    d.dec = new AudioDecoder({
+      output: (ad) => this.onDecoded(id, d, ad),
+      error: () => { if (this.decoders.get(id) === d) this.decoders.delete(id); },
     });
+    d.dec.configure({ codec: "opus", sampleRate: RATE, numberOfChannels: 1 });
+    this.decoders.set(id, d);
+    return d;
+  },
+
+  onPacket(id, opus) {
+    this.stats.received++;
+    this.lastVoice.set(id, performance.now());
+    if (!this.ctx || !this.supported || app.deafened) return;
+    try {
+      const d = this.decoderFor(id);
+      if (d.dec.state !== "configured" || d.dec.decodeQueueSize > 10) return;
+      d.dec.decode(new EncodedAudioChunk({ type: "key", timestamp: d.ts, data: opus }));
+      d.ts += 20000;
+    } catch (e) {
+      this.decoders.delete(id);
+    }
+  },
+
+  onDecoded(id, d, ad) {
+    const n = ad.numberOfFrames;
+    let pcm = new Float32Array(n);
+    try {
+      ad.copyTo(pcm, { planeIndex: 0, format: "f32-planar" });
+    } catch (e) {
+      // Older browsers cannot convert: read the format the decoder gave us.
+      const ch = ad.numberOfChannels;
+      if (ad.format && ad.format.startsWith("s16")) {
+        const t = new Int16Array(ad.allocationSize({ planeIndex: 0 }) / 2);
+        ad.copyTo(t, { planeIndex: 0 });
+        for (let i = 0; i < n; i++) pcm[i] = t[i * (ad.format === "s16" ? ch : 1)] / 32768;
+      } else {
+        const t = new Float32Array(ad.allocationSize({ planeIndex: 0 }) / 4);
+        ad.copyTo(t, { planeIndex: 0 });
+        for (let i = 0; i < n; i++) pcm[i] = t[i * (ad.format === "f32" ? ch : 1)];
+      }
+    }
+    ad.close();
+    this.stats.decoded++;
+    if (app.deafened || !this.node || this.decoders.get(id) !== d) return;
+    pcm = d.rs.run(pcm);
+    this.node.port.postMessage({ t: "pcm", id, pcm }, [pcm.buffer]);
+  },
+
+  keepOnly(ids) {
+    for (const id of [...this.decoders.keys()]) {
+      if (!ids.includes(id)) { try { this.decoders.get(id).dec.close(); } catch (e) {} this.decoders.delete(id); }
+    }
+    if (this.node) this.node.port.postMessage({ t: "keep", ids });
+  },
+
+  clearSpeakers() {
+    this.keepOnly([]);
+    if (this.node) this.node.port.postMessage({ t: "clear" });
+  },
+
+  isTalking(id) {
+    if (id === app.myId) return performance.now() - this.lastSent < 300;
+    const t = this.lastVoice.get(id);
+    return t !== undefined && performance.now() - t < 300;
+  },
+};
+
+// ------------------------------------------------------------------ actions --
+function requestJoin(id) {
+  const c = findChannel(id);
+  if (!c || id === app.channel) return;
+  if (c.hasPassword) {
+    app.joinWanted = id;
+    $("pwText").textContent = "'" + c.name + "' needs a password:";
+    $("pwInput").value = "";
+    openWindow("pwWindow");
+    $("pwInput").focus();
+    return;
+  }
+  send(new Writer(T.Join).u8(id).str8("").done());
+}
+
+function leaveChannel() {
+  if (app.channel !== 0) send(new Writer(T.Leave).done());
+}
+
+function toggleMute() {
+  app.muted = !app.muted;
+  sendStatus();
+  render();
+}
+
+function toggleDeafen() {
+  app.deafened = !app.deafened;
+  if (app.deafened) voice.clearSpeakers();
+  sendStatus();
+  render();
+}
+
+function sendChat(e) {
+  e.preventDefault();
+  const input = $("chatInput");
+  let text = input.value.trim();
+  if (!text || app.channel === 0) return;
+  // The server allows at most 500 bytes.
+  while (utf8.encode(text).length > 500) text = Array.from(text).slice(0, -1).join("");
+  send(new Writer(T.Chat).str16(text).done());
+  input.value = "";
+}
+
+// ---------------------------------------------------------------- rendering --
+function showPage(which) {
+  $("connectPage").classList.toggle("hidden", which !== "connect");
+  $("app").classList.toggle("hidden", which !== "app");
+  if (which === "connect") loadHealth();
+}
+
+function treeRow(depth, opts) {
+  const row = el("div", "row");
+  row.style.paddingLeft = 6 + depth * 18 + "px";
+  if (opts.sel) row.classList.add("sel");
+  if (opts.mine) row.classList.add("mine");
+  if (opts.dot !== undefined) {
+    const d = el("span", "dot" + opts.dot);
+    if (opts.userId) d.dataset.talk = opts.userId;
+    row.appendChild(d);
+  }
+  if (opts.icon) row.insertAdjacentHTML("beforeend", icon(opts.icon, opts.iconCls));
+  row.appendChild(el("span", "name", opts.name));
+  if (opts.extra) row.appendChild(el("span", "dim", opts.extra));
+  if (opts.after) row.insertAdjacentHTML("beforeend", opts.after);
+  row.appendChild(el("span", "grow"));
+  if (opts.ping !== undefined) row.appendChild(el("span", "ping " + pingClass(opts.ping), pingText(opts.ping)));
+  return row;
+}
+
+function userRow(u, depth) {
+  const me = u.id === app.myId;
+  const muted = (u.flags & FLAG_MUTED) !== 0;
+  const deaf = (u.flags & FLAG_DEAF) !== 0;
+  let after = "";
+  if (muted) after += icon("micOff", "ico-red");
+  if (deaf) after += icon("headOff", "ico-red");
+  const row = treeRow(depth, {
+    dot: muted ? " muted" : voice.isTalking(u.id) ? " talk" : "",
+    userId: u.id,
+    name: u.name + (me ? " (you)" : ""),
+    mine: me,
+    after,
+    ping: pingOf(u.id),
+    sel: app.sel.kind === "user" && app.sel.id === u.id,
+  });
+  row.title = u.name + " - ping " + pingText(pingOf(u.id)) + (muted ? ", microphone muted" : "") + (deaf ? ", deafened" : "");
+  row.onclick = () => { app.sel = { kind: "user", id: u.id }; render(); };
+  return row;
+}
+
+function renderTree() {
+  const tree = $("tree");
+  const scroll = tree.scrollTop;
+  tree.textContent = "";
+  const root = treeRow(0, { icon: "server", name: app.serverName, extra: " (" + userCount() + " online)", sel: app.sel.kind === "server" });
+  root.onclick = () => { app.sel = { kind: "server", id: 0 }; render(); };
+  tree.appendChild(root);
+  for (const c of app.channels) {
+    const mine = c.id === app.channel;
+    const row = treeRow(1, {
+      icon: "speaker", iconCls: mine ? "ico-red" : "",
+      name: c.name, extra: " (" + c.users.length + "/" + c.maxUsers + ")",
+      after: c.hasPassword ? icon("lock") : "",
+      mine, sel: app.sel.kind === "channel" && app.sel.id === c.id,
+    });
+    row.title = mine ? c.name : "Double-click to join";
+    row.onclick = () => { app.sel = { kind: "channel", id: c.id }; render(); };
+    row.ondblclick = () => requestJoin(c.id);
+    tree.appendChild(row);
+    for (const u of c.users) tree.appendChild(userRow(u, 2));
+  }
+  if (app.lobby.length) {
+    tree.appendChild(treeRow(1, { icon: "users", name: "Not in a channel", extra: " (" + app.lobby.length + ")" }));
+    for (const u of app.lobby) tree.appendChild(userRow(u, 2));
+  }
+  tree.scrollTop = scroll;
+}
+
+function kv(parent, rows) {
+  const box = el("div", "kv");
+  for (const [k, v] of rows) { box.appendChild(el("span", "k", k)); box.appendChild(el("span", "", v)); }
+  parent.appendChild(box);
+}
+
+function renderInfo() {
+  $("bannerName").textContent = app.serverName;
+  $("bannerAddr").textContent = location.host;
+  const body = $("infoBody");
+  body.textContent = "";
+  if (app.sel.kind === "channel") {
+    const c = findChannel(app.sel.id);
+    if (!c) return;
+    body.appendChild(el("h3", "", c.name));
+    kv(body, [["Users:", c.users.length + " / " + c.maxUsers], ["Password:", c.hasPassword ? "yes" : "no"]]);
+    body.appendChild(el("div", "members", c.users.length ? c.users.map((u) => u.name).join(", ") : "Nobody is here yet."));
+    const b = el("button", "btn main", c.id === app.channel ? "Leave channel" : "Join channel");
+    b.onclick = () => (c.id === app.channel ? leaveChannel() : requestJoin(c.id));
+    body.appendChild(b);
+  } else if (app.sel.kind === "user") {
+    const f = findUser(app.sel.id);
+    if (!f) return;
+    const u = f.user;
+    const ch = findChannel(f.channel);
+    body.appendChild(el("h3", "", u.name + (u.id === app.myId ? " (you)" : "")));
+    kv(body, [
+      ["ID:", String(u.id)],
+      ["Channel:", ch ? ch.name : "not in a channel"],
+      ["Ping:", pingText(pingOf(u.id))],
+      ["Microphone:", u.flags & FLAG_MUTED ? "muted" : "on"],
+      ["Speakers:", u.flags & FLAG_DEAF ? "deafened" : "on"],
+    ]);
+  } else {
+    const ch = findChannel(app.channel);
+    body.appendChild(el("h3", "", app.serverName));
+    kv(body, [
+      ["Address:", location.host],
+      ["Users online:", String(userCount())],
+      ["Channels:", String(app.channels.length)],
+      ["Your name:", app.myName],
+      ["Your ping:", pingText(app.myPing)],
+      ["Your channel:", ch ? ch.name : "none"],
+    ]);
+    body.appendChild(el("div", "dim", "Double-click a channel on the left to join it."));
+  }
+}
+
+function setTool(id, iconName, on) {
+  const b = $(id);
+  b.innerHTML = icon(iconName);
+  b.classList.toggle("on", !!on);
+}
+
+function refreshStatus() {
+  const connected = app.state === "connected";
+  const ch = findChannel(app.channel);
+  $("sbConn").textContent = connected ? "Connected to " + app.serverName + " as " + app.myName : "Not connected";
+  $("sbChannel").textContent = ch ? "Channel: " + ch.name : "Not in a channel";
+  $("sbPing").textContent = "Ping: " + (app.myPing < 0 ? "-" : app.myPing + " ms");
+  $("sbPing").className = "ping " + pingClass(app.myPing);
+  $("sbMic").textContent = app.deafened ? "Deafened" : app.muted ? "Mic muted" : voice.micOk && voice.encoderReady ? "Mic on" : "Listen only";
+  $("sbMic").title = voice.note;
+
+  const talking = performance.now() - voice.lastSent < 300;
+  $("tx").classList.toggle("on", talking);
+  $("txText").textContent = !connected ? "Offline" : app.channel === 0 ? "Not in a channel" :
+    talking ? "Transmitting" : app.deafened ? "Deafened" : app.muted ? "Mic muted" :
+    voice.micOk && voice.encoderReady ? "Voice ready" : "Listen only";
+
+  const input = $("chatInput");
+  input.disabled = app.channel === 0;
+  $("sendBtn").disabled = app.channel === 0;
+  input.placeholder = ch ? "Message to " + ch.name + " (Enter to send)" : "Join a voice channel to chat";
+}
+
+function render() {
+  setTool("tDisconnect", "power");
+  setTool("tMute", app.muted ? "micOff" : "mic", app.muted);
+  setTool("tDeafen", app.deafened ? "headOff" : "head", app.deafened);
+  setTool("tLeave", "leave");
+  setTool("tSettings", "gear");
+  $("tLeave").disabled = app.channel === 0;
+  renderTree();
+  renderInfo();
+  refreshStatus();
+}
+
+// The "who is speaking" lights change all the time: update only them.
+setInterval(() => {
+  if (app.state !== "connected") return;
+  document.querySelectorAll("#tree .dot[data-talk]").forEach((d) => {
+    if (d.classList.contains("muted")) return;
+    d.classList.toggle("talk", voice.isTalking(Number(d.dataset.talk)));
+  });
+  refreshStatus();
+  if (!$("setWindow").classList.contains("hidden")) updateMeter();
+}, 100);
+
+// ------------------------------------------------------------------ windows --
+function openWindow(id) { $(id).classList.remove("hidden"); }
+function closeWindow(id) { $(id).classList.add("hidden"); }
+document.querySelectorAll(".overlay").forEach((o) => {
+  o.addEventListener("click", (e) => {
+    if (e.target === o || e.target.hasAttribute("data-close")) closeWindow(o.id);
+  });
+});
+
+function joinWithPassword() {
+  closeWindow("pwWindow");
+  if (app.joinWanted) send(new Writer(T.Join).u8(app.joinWanted).str8($("pwInput").value.slice(0, 32)).done());
+  app.joinWanted = 0;
+}
+
+async function openSettings() {
+  const sel = $("sDevice");
+  sel.textContent = "";
+  const def = el("option", "", "System default");
+  def.value = "";
+  sel.appendChild(def);
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    devices.filter((d) => d.kind === "audioinput" && d.deviceId && d.deviceId !== "default").forEach((d, i) => {
+      const o = el("option", "", d.label || "Microphone " + (i + 1));
+      o.value = d.deviceId;
+      sel.appendChild(o);
+    });
+  } catch (e) {}
+  sel.value = settings.device;
+  $("sVad").value = settings.vad;
+  $("sGain").value = settings.gain;
+  $("sVol").value = settings.volume;
+  updateMeter();
+  openWindow("setWindow");
+}
+
+function updateMeter() {
+  const pct = (db) => Math.max(0, Math.min(100, ((db + 70) / 70) * 100));
+  $("sMeter").style.width = pct(voice.levelDb) + "%";
+  $("sMeter").classList.toggle("over", voice.levelDb > settings.vad);
+  $("sMark").style.left = pct(settings.vad) + "%";
+  $("sVadValue").textContent = settings.vad + " dB";
+  $("sGainValue").textContent = Number(settings.gain).toFixed(1) + "x";
+  $("sVolValue").textContent = Math.round(settings.volume * 100) + "%";
+  $("sStats").textContent = "Packets sent: " + voice.stats.sent + ", received: " + voice.stats.received +
+    ", decoded: " + voice.stats.decoded + (voice.ctx ? ", sound card: " + voice.ctx.sampleRate + " Hz" : "");
+}
+
+// -------------------------------------------------------------------- start --
+function loadHealth() {
+  fetch("/health", { cache: "no-store" })
+    .then((r) => r.json())
+    .then((d) => {
+      $("serverStatus").className = "ok";
+      $("serverStatus").textContent = "online (" + d.users + " users, " + d.channels + " channels)";
+    })
+    .catch(() => {
+      $("serverStatus").className = "bad";
+      $("serverStatus").textContent = "not responding";
+    });
+}
+
+function setupDownloadLink() {
+  // The download link points straight to the file for the visitor's system.
+  const base = "https://github.com/hodzicmirza/dormick/releases/latest/download/";
+  const ua = navigator.userAgent;
+  let file = null, name = null;
+  if (/Windows/.test(ua)) { file = "dormick-windows-x64.zip"; name = "Windows"; }
+  else if (/Mac OS X|Macintosh/.test(ua) && !/iPhone|iPad/.test(ua)) { file = "dormick-macos-arm64.zip"; name = "macOS"; }
+  else if (/Linux/.test(ua) && !/Android/.test(ua)) { file = "dormick-linux-x86_64.tar.gz"; name = "Linux"; }
+  if (file) { $("downloadMain").href = base + file; $("downloadMain").textContent = "Download for " + name; }
+}
+
+settings.load();
+$("nameInput").value = settings.name;
+$("addressText").textContent = location.host;
+if (!voice.supported) {
+  $("browserNote").textContent = !window.isSecureContext
+    ? "Voice needs HTTPS. Text chat works."
+    : "Voice does not work in this browser (no Opus in WebCodecs). Text chat works; for voice use Chrome, Edge or Firefox, or the desktop app.";
+}
+setupDownloadLink();
+showPage("connect");
+
+$("connectBtn").onclick = connect;
+$("nameInput").addEventListener("keydown", (e) => { if (e.key === "Enter") connect(); });
+$("tDisconnect").onclick = disconnect;
+$("tMute").onclick = toggleMute;
+$("tDeafen").onclick = toggleDeafen;
+$("tLeave").onclick = leaveChannel;
+$("tSettings").onclick = openSettings;
+$("chatForm").addEventListener("submit", sendChat);
+$("pwOk").onclick = joinWithPassword;
+$("pwInput").addEventListener("keydown", (e) => { if (e.key === "Enter") joinWithPassword(); });
+$("sVad").oninput = (e) => { settings.vad = Number(e.target.value); settings.save(); updateMeter(); };
+$("sGain").oninput = (e) => { settings.gain = Number(e.target.value); settings.save(); updateMeter(); };
+$("sVol").oninput = (e) => {
+  settings.volume = Number(e.target.value);
+  settings.save();
+  if (voice.gain) voice.gain.gain.value = settings.volume;
+  updateMeter();
+};
+$("sDevice").onchange = (e) => { settings.device = e.target.value; settings.save(); if (voice.ctx) voice.openMic(); };
+document.addEventListener("keydown", (e) => {
+  if (app.state !== "connected") return;
+  if (e.key === "F9") { e.preventDefault(); toggleMute(); }
+  if (e.key === "F10") { e.preventDefault(); toggleDeafen(); }
+});
+// Some browsers start audio paused until the next click.
+document.addEventListener("click", () => { if (voice.ctx && voice.ctx.state === "suspended") voice.ctx.resume(); });
 </script>
 </body>
 </html>

@@ -1,5 +1,7 @@
 # Desktop client
 
+(For the browser version see [web.md](web.md).)
+
 The client looks like the classic voice chat programs of the 2000s (menu,
 toolbar, channel tree), but in light red colors. This document explains
 every part of the window.
@@ -14,7 +16,7 @@ On start the **Connect to server** window opens. Later you can open it from
 *Connection -> Connect...* or with the plug button on the toolbar.
 
 1. Download the app from the [Releases](https://github.com/hodzicmirza/dormick/releases/latest)
-   page (or with the "Download" button on the server's web page), unpack it
+   page (or with the "Download" link on the server's web app), unpack it
    and run `dormick` (Windows: `dormick.exe`, macOS: `dormick.app`). The app
    is not signed: on Windows click *More info -> Run anyway*, on macOS the
    first time right-click -> *Open*. On Linux first run

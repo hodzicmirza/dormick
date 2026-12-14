@@ -52,6 +52,17 @@ if(DORMICK_BUILD_SERVER)
   # Crow would otherwise also serve every file in a "static" folder; we do not need that.
   target_compile_definitions(dormick_server_lib PRIVATE CROW_DISABLE_STATIC_DIR)
 
+  # The web app (web/index.html) is built into the server, so it works without a web folder.
+  set(_web_src "${CMAKE_CURRENT_SOURCE_DIR}/web/index.html")
+  set(_web_cpp "${CMAKE_CURRENT_BINARY_DIR}/generated/dormick_web_index.cpp")
+  add_custom_command(
+    OUTPUT "${_web_cpp}"
+    COMMAND ${CMAKE_COMMAND} -DINPUT=${_web_src} -DOUTPUT=${_web_cpp} -DNAME=dormick_web_index
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedFile.cmake"
+    DEPENDS "${_web_src}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedFile.cmake"
+    COMMENT "Embedding web/index.html into the server")
+  target_sources(dormick_server_lib PRIVATE "${_web_cpp}")
+
   add_executable(dormick_server server/main.cpp)
   target_link_libraries(dormick_server PRIVATE dormick_server_lib)
 endif()

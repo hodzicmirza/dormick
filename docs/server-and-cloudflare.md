@@ -11,7 +11,7 @@ traffic for `dormick.example.com` to one local port (3000). The Dormick server
 on that port looks at the path itself:
 
 ```
-https://dormick.example.com/          -> web page (browser)
+https://dormick.example.com/          -> web app (browser)
 wss://dormick.example.com/ws          -> WebSocket (desktop client)
 https://dormick.example.com/health    -> server status
 ```
@@ -118,7 +118,7 @@ crashes, systemd starts it again after 3 seconds.
 | `--port N` | 3000 | port |
 | `--bind ADDRESS` | 127.0.0.1 | `127.0.0.1` = local only (for the tunnel); `0.0.0.0` = also from the LAN |
 | `--channels FILE` | 3 built-in channels | list of channels, format in `deploy/channels.txt` |
-| `--web FOLDER` | built-in page | folder with `index.html` |
+| `--web FOLDER` | built-in web app | folder with your own `index.html` (the web app is already built into the server, so this is optional) |
 | `--name NAME` | Dormick | name the clients see |
 | `--max N` | 64 | most users at once |
 | `--timeout S` | 30 | close a connection that sends nothing for S seconds (the client pings every 2 s) |
@@ -211,7 +211,8 @@ journalctl -u cloudflared -f
 From any other computer (or a phone on mobile data):
 
 1. Open `https://dormick.example.com/` in a browser. It should say
-   "online (... users, ... channels)".
+   "online (... users, ... channels)". Type a nickname and click **Connect**:
+   that is the web app, and it should show the channels.
 2. `https://dormick.example.com/health` returns JSON, for example
    `{"status":"ok","users":3,"channels":5,"protocol":2}`.
 3. The console bot:
@@ -250,6 +251,8 @@ sudo systemctl restart dormick
 | Faking the client address | `CF-Connecting-IP` is trusted only for connections from `127.0.0.1` (cloudflared) |
 | Reading files through the web page | only plain names from the web folder (no `/`, `..` or hidden files); Crow's own `static/` folder is turned off |
 | Clickjacking, content sniffing | `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` |
+| Other sites using the microphone through the web app | `Permissions-Policy: microphone=(self)`; the page cannot be put in a frame |
+| Chat or names used to inject HTML into the web app | the web app only ever puts them in the page as text, never as HTML |
 | A bug in the server | systemd sandbox: its own user, read-only system, no capabilities, a system call filter, `MemoryMax=512M`, `TasksMax=128` |
 
 Check the sandbox and the open ports on the server:
