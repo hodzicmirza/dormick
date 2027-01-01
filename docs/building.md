@@ -107,7 +107,7 @@ run on older systems (Debian 12, Ubuntu 22.04 and newer).
 The scripts are in `packaging/`. To make a `.deb` from your own build:
 
 ```bash
-packaging/make-deb.sh build/dormick 0.8.0 dormick.deb
+packaging/make-deb.sh build/dormick 0.8.1 dormick.deb
 ```
 
 ### A new version (Release)
@@ -117,8 +117,8 @@ in to GitHub to download them. For public downloads, change the version in the
 second line of `CMakeLists.txt`, update `.github/release-notes.md` and make a tag:
 
 ```bash
-git tag v0.8.0
-git push origin v0.8.0
+git tag v0.8.1
+git push origin v0.8.1
 ```
 
 When all builds and tests pass, the `release` job creates a GitHub Release

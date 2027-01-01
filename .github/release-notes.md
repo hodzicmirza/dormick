@@ -1,3 +1,11 @@
+## What's new in 0.8.1
+
+- **Double-click on a channel joins it again.** In the app, double-clicks slower
+  than 0.3 seconds were ignored; in the web app they did not work in Firefox.
+- "Same loudness for everyone" is now only in *Settings*, and on by default.
+- The web app has a real gear for the settings and a microphone icon in the
+  browser tab.
+
 ## What's new in 0.8
 
 - **A modern look.** Clean cards with rounded corners, a new font and more
@@ -6,7 +14,7 @@
 - **Same loudness for everyone.** People have different microphones, so some
   were barely heard and others were far too loud. Now the app turns each person
   up or down by itself, and everyone in a channel sounds equally loud. It is on
-  by default; you can switch it on the toolbar or in *Settings*.
+  by default; you can turn it off in *Settings*.
 - **See who is how loud.** Everyone in your channel has a level meter, and ping
   is shown as bars.
 - **Uses less processor time.** The window is drawn only as often as needed, and

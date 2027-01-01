@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(dormick VERSION 0.8.0 LANGUAGES C CXX)
+project(dormick VERSION 0.8.1 LANGUAGES C CXX)
 
 # Windows: put the Visual C++ runtime into the program itself, so dormick.exe is a
 # single file that needs no DLLs and no installer. The policy makes the libraries
