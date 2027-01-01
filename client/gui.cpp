@@ -7,6 +7,7 @@
 #include <cstring>
 
 #include "icons.h"
+#include "imgui_internal.h"  // gradient inside a rounded rectangle
 
 namespace dormick {
 
@@ -16,64 +17,56 @@ constexpr ImU32 rgb(uint32_t hex) {
   return IM_COL32((hex >> 16) & 0xFF, (hex >> 8) & 0xFF, hex & 0xFF, 0xFF);
 }
 
-// Light red theme: the classic look of desktop programs from the 2000s
-// (raised buttons, sunken white panels), but in pink-red tones.
+// Light red theme: white cards on a warm, almost white background.
 Palette lightPalette() {
   Palette p;
-  p.face = rgb(0xf4e1e1);
-  p.faceDark = rgb(0xe8c8c9);
-  p.faceTop = rgb(0xfdf3f3);
-  p.mine = rgb(0xfdeaea);
-  p.well = rgb(0xffffff);
-  p.wellAlt = rgb(0xfff8f8);
-  p.hi = rgb(0xffffff);
-  p.shadow = rgb(0xb98b8e);
-  p.border = rgb(0x8f5f62);
-  p.text = rgb(0x2a1617);
-  p.dim = rgb(0x8c6b6d);
-  p.treeLine = rgb(0xd5b3b5);
-  p.accent = rgb(0xc9424b);
-  p.accentHover = rgb(0xd95a62);
+  p.bg = rgb(0xf8eeee);
+  p.panel = rgb(0xffffff);
+  p.panelAlt = rgb(0xfbf3f3);
+  p.border = rgb(0xecd8d9);
+  p.hover = rgb(0xfaf0f0);
+  p.text = rgb(0x2b1a1c);
+  p.dim = rgb(0x8a6e70);
+  p.faint = rgb(0xdfcdce);
+  p.accent = rgb(0xd6454f);
+  p.accentHover = rgb(0xe25a63);
   p.accentText = rgb(0xffffff);
-  p.hover = rgb(0xf8dfe0);
-  p.banner1 = rgb(0xc9424b);
-  p.banner2 = rgb(0xf3aaae);
-  p.green = rgb(0x23933f);
-  p.red = rgb(0xc62828);
-  p.yellow = rgb(0xb7790b);
-  p.info = rgb(0x2f7d4a);
+  p.accentSoft = rgb(0xfbe2e4);
+  p.banner1 = rgb(0xcf3f49);
+  p.banner2 = rgb(0xec7f86);
+  p.green = rgb(0x1c9a52);
+  p.red = rgb(0xd0353b);
+  p.yellow = rgb(0xc07a0c);
   return p;
 }
 
 // Dark variant of the same layout, with the same red accent.
 Palette darkPalette() {
   Palette p;
-  p.face = rgb(0x2c2425);
-  p.faceDark = rgb(0x241d1e);
-  p.faceTop = rgb(0x3a3031);
-  p.mine = rgb(0x2b1f20);
-  p.well = rgb(0x1b1516);
-  p.wellAlt = rgb(0x211a1b);
-  p.hi = rgb(0x4a3c3d);
-  p.shadow = rgb(0x140e0f);
-  p.border = rgb(0x0c0909);
-  p.text = rgb(0xeedcdc);
-  p.dim = rgb(0xa08b8c);
-  p.treeLine = rgb(0x4d3c3d);
-  p.accent = rgb(0xc9424b);
-  p.accentHover = rgb(0xd95a62);
+  p.bg = rgb(0x171213);
+  p.panel = rgb(0x211a1c);
+  p.panelAlt = rgb(0x2b2325);
+  p.border = rgb(0x392d2f);
+  p.hover = rgb(0x2a2123);
+  p.text = rgb(0xf1e4e5);
+  p.dim = rgb(0xa79294);
+  p.faint = rgb(0x4d3e40);
+  p.accent = rgb(0xdc4f59);
+  p.accentHover = rgb(0xe8666f);
   p.accentText = rgb(0xffffff);
-  p.hover = rgb(0x3a2c2d);
-  p.banner1 = rgb(0x8f2b32);
-  p.banner2 = rgb(0xc9424b);
-  p.green = rgb(0x3ec46b);
-  p.red = rgb(0xff5d5d);
-  p.yellow = rgb(0xe8b13a);
-  p.info = rgb(0x72cf91);
+  p.accentSoft = rgb(0x45262a);
+  p.banner1 = rgb(0x8f2b33);
+  p.banner2 = rgb(0xd2505a);
+  p.green = rgb(0x3ecf7a);
+  p.red = rgb(0xff6b6b);
+  p.yellow = rgb(0xf0b94a);
   return p;
 }
 
 ImVec4 f4(ImU32 c) { return ImGui::ColorConvertU32ToFloat4(c); }
+
+// The same color, but see-through (alpha 0-255).
+ImU32 alpha(ImU32 c, int a) { return (c & 0x00FFFFFF) | (static_cast<ImU32>(a) << 24); }
 
 void copyTo(char* buf, std::size_t size, const std::string& s) { std::snprintf(buf, size, "%s", s.c_str()); }
 
@@ -81,7 +74,7 @@ bool contains(const std::vector<uint16_t>& v, uint16_t x) { return std::find(v.b
 
 ImVec2 textSize(ImFont* f, const char* t) { return f->CalcTextSizeA(f->FontSize, FLT_MAX, 0.0f, t); }
 
-// A steady color for each name in the chat, so it is easy to see who wrote what.
+// A steady color for each name, so people are easy to tell apart in the lists and the chat.
 ImU32 nameColor(const std::string& name, bool dark) {
   static const ImU32 light[] = {rgb(0x8a3ffc), rgb(0x0b6e99), rgb(0x9a5b00), rgb(0x2b7a3d), rgb(0xa8327d), rgb(0x3b5bb5)};
   static const ImU32 onDark[] = {rgb(0xc3a0ff), rgb(0x6cc7ea), rgb(0xe7b368), rgb(0x86d29a), rgb(0xf095cf), rgb(0x9db6ff)};
@@ -212,113 +205,134 @@ void App::applyTheme() {
 
   ImGuiStyle& st = ImGui::GetStyle();
   st = ImGuiStyle();
-  // Classic look: no rounded corners, thin borders everywhere.
-  st.WindowRounding = 0;
-  st.ChildRounding = 0;
-  st.FrameRounding = 0;
-  st.PopupRounding = 0;
-  st.ScrollbarRounding = 0;
-  st.GrabRounding = 0;
-  st.TabRounding = 0;
+  st.WindowRounding = 12;
+  st.ChildRounding = 10;
+  st.FrameRounding = 8;
+  st.PopupRounding = 10;
+  st.ScrollbarRounding = 8;
+  st.GrabRounding = 8;
+  st.TabRounding = 8;
   st.WindowBorderSize = 1;
   st.ChildBorderSize = 1;
   st.FrameBorderSize = 1;
   st.PopupBorderSize = 1;
-  st.WindowPadding = ImVec2(12, 10);
-  st.FramePadding = ImVec2(7, 4);
-  st.ItemSpacing = ImVec2(8, 5);
-  st.ItemInnerSpacing = ImVec2(6, 4);
-  st.ScrollbarSize = 14;
-  st.GrabMinSize = 12;
+  st.WindowPadding = ImVec2(16, 14);
+  st.FramePadding = ImVec2(11, 6);
+  st.ItemSpacing = ImVec2(8, 7);
+  st.ItemInnerSpacing = ImVec2(8, 4);
+  st.ScrollbarSize = 10;
+  st.GrabMinSize = 16;
   st.WindowTitleAlign = ImVec2(0.0f, 0.5f);
+  st.TabBarBorderSize = 1;
 
-  bool light = settings_.theme != 1;
   ImVec4* c = st.Colors;
   c[ImGuiCol_Text] = f4(pal_.text);
   c[ImGuiCol_TextDisabled] = f4(pal_.dim);
-  c[ImGuiCol_WindowBg] = f4(pal_.face);
+  c[ImGuiCol_WindowBg] = f4(pal_.panel);
   c[ImGuiCol_ChildBg] = ImVec4(0, 0, 0, 0);
-  c[ImGuiCol_PopupBg] = f4(pal_.wellAlt);
-  c[ImGuiCol_Border] = f4(pal_.shadow);
+  c[ImGuiCol_PopupBg] = f4(pal_.panel);
+  c[ImGuiCol_Border] = f4(pal_.border);
   c[ImGuiCol_BorderShadow] = ImVec4(0, 0, 0, 0);
-  c[ImGuiCol_FrameBg] = f4(pal_.well);
-  c[ImGuiCol_FrameBgHovered] = f4(pal_.well);
-  c[ImGuiCol_FrameBgActive] = f4(pal_.well);
-  c[ImGuiCol_TitleBg] = f4(pal_.faceDark);
-  c[ImGuiCol_TitleBgActive] = f4(light ? rgb(0xeab4b7) : rgb(0x5a2a2e));
-  c[ImGuiCol_TitleBgCollapsed] = f4(pal_.faceDark);
-  c[ImGuiCol_MenuBarBg] = f4(pal_.face);
-  c[ImGuiCol_ScrollbarBg] = f4(pal_.faceDark);
-  c[ImGuiCol_ScrollbarGrab] = f4(light ? rgb(0xd3a9ab) : rgb(0x4a3a3b));
-  c[ImGuiCol_ScrollbarGrabHovered] = f4(light ? rgb(0xc4959a) : rgb(0x5a4748));
+  c[ImGuiCol_FrameBg] = f4(pal_.panelAlt);
+  c[ImGuiCol_FrameBgHovered] = f4(pal_.hover);
+  c[ImGuiCol_FrameBgActive] = f4(pal_.hover);
+  c[ImGuiCol_TitleBg] = f4(pal_.panel);
+  c[ImGuiCol_TitleBgActive] = f4(pal_.panel);
+  c[ImGuiCol_TitleBgCollapsed] = f4(pal_.panel);
+  c[ImGuiCol_MenuBarBg] = ImVec4(0, 0, 0, 0);
+  c[ImGuiCol_ScrollbarBg] = ImVec4(0, 0, 0, 0);
+  c[ImGuiCol_ScrollbarGrab] = f4(pal_.faint);
+  c[ImGuiCol_ScrollbarGrabHovered] = f4(pal_.dim);
   c[ImGuiCol_ScrollbarGrabActive] = f4(pal_.accent);
   c[ImGuiCol_CheckMark] = f4(pal_.accent);
   c[ImGuiCol_SliderGrab] = f4(pal_.accent);
   c[ImGuiCol_SliderGrabActive] = f4(pal_.accentHover);
-  c[ImGuiCol_Button] = f4(pal_.faceDark);
-  c[ImGuiCol_ButtonHovered] = f4(light ? rgb(0xf0cfd0) : rgb(0x3d2f30));
-  c[ImGuiCol_ButtonActive] = f4(light ? rgb(0xdcb3b5) : rgb(0x1f1819));
-  c[ImGuiCol_Header] = f4(pal_.accent);
+  c[ImGuiCol_Button] = f4(pal_.panelAlt);
+  c[ImGuiCol_ButtonHovered] = f4(pal_.accentSoft);
+  c[ImGuiCol_ButtonActive] = f4(pal_.accentSoft);
+  c[ImGuiCol_Header] = f4(pal_.accentSoft);
   c[ImGuiCol_HeaderHovered] = f4(pal_.hover);
-  c[ImGuiCol_HeaderActive] = f4(pal_.accent);
-  c[ImGuiCol_Separator] = f4(pal_.shadow);
-  c[ImGuiCol_ResizeGrip] = f4(pal_.treeLine);
-  c[ImGuiCol_ResizeGripHovered] = f4(pal_.accentHover);
+  c[ImGuiCol_HeaderActive] = f4(pal_.accentSoft);
+  c[ImGuiCol_Separator] = f4(pal_.border);
+  c[ImGuiCol_ResizeGrip] = ImVec4(0, 0, 0, 0);
+  c[ImGuiCol_ResizeGripHovered] = f4(pal_.faint);
   c[ImGuiCol_ResizeGripActive] = f4(pal_.accent);
-  c[ImGuiCol_Tab] = f4(pal_.faceDark);
+  c[ImGuiCol_Tab] = f4(pal_.panel);
   c[ImGuiCol_TabHovered] = f4(pal_.hover);
-  c[ImGuiCol_TabSelected] = f4(pal_.wellAlt);
-  c[ImGuiCol_TabSelectedOverline] = f4(pal_.accent);
-  c[ImGuiCol_TableHeaderBg] = f4(pal_.faceDark);
-  c[ImGuiCol_TableBorderStrong] = f4(pal_.shadow);
-  c[ImGuiCol_TableBorderLight] = f4(pal_.treeLine);
-  c[ImGuiCol_TableRowBgAlt] = f4(light ? IM_COL32(201, 66, 75, 12) : IM_COL32(255, 255, 255, 8));
+  c[ImGuiCol_TabSelected] = f4(pal_.accentSoft);
+  c[ImGuiCol_TabSelectedOverline] = ImVec4(0, 0, 0, 0);
+  c[ImGuiCol_TableHeaderBg] = f4(pal_.panelAlt);
+  c[ImGuiCol_TableBorderStrong] = f4(pal_.border);
+  c[ImGuiCol_TableBorderLight] = f4(pal_.border);
+  c[ImGuiCol_TableRowBgAlt] = f4(alpha(pal_.text, 6));
   c[ImGuiCol_ModalWindowDimBg] = ImVec4(0, 0, 0, 0.35f);
   c[ImGuiCol_NavCursor] = f4(pal_.accent);
-  c[ImGuiCol_TextSelectedBg] = f4(light ? rgb(0xf3b9bc) : rgb(0x7a3036));
+  c[ImGuiCol_TextSelectedBg] = f4(alpha(pal_.accent, 80));
 
   st.ScaleAllSizes(fonts_.scale);
 }
 
 // ------------------------------------------------------ drawing helpers --
 
-// 3D border: raised (light top-left, dark bottom-right) or sunken.
-void App::bevel(ImDrawList* dl, ImVec2 a, ImVec2 b, bool raised) const {
-  ImU32 tl = raised ? pal_.hi : pal_.shadow;
-  ImU32 br = raised ? pal_.shadow : pal_.hi;
-  float x0 = a.x + 0.5f, y0 = a.y + 0.5f, x1 = b.x - 0.5f, y1 = b.y - 0.5f;
-  dl->AddLine(ImVec2(x0, y1), ImVec2(x0, y0), tl);
-  dl->AddLine(ImVec2(x0, y0), ImVec2(x1, y0), tl);
-  dl->AddLine(ImVec2(x1, y0), ImVec2(x1, y1 + 1), br);
-  dl->AddLine(ImVec2(x1, y1), ImVec2(x0, y1), br);
+// Rounded rectangle with a color gradient from left to right.
+// (ImGui has no such shape, so we draw a plain one and then recolor its corners.)
+void App::drawBanner(ImDrawList* dl, ImVec2 a, ImVec2 b, float rounding, bool allCorners) const {
+  int first = dl->VtxBuffer.Size;
+  dl->AddRectFilled(a, b, IM_COL32_WHITE, rounding, allCorners ? ImDrawFlags_RoundCornersAll : ImDrawFlags_RoundCornersTop);
+  ImGui::ShadeVertsLinearColorGradientKeepAlpha(dl, first, dl->VtxBuffer.Size, a, ImVec2(b.x, a.y), pal_.banner1,
+                                                pal_.banner2);
 }
 
-// Toolbar button: icon only. It is raised when the mouse is over it, and
-// looks pressed in while it is on (e.g. muted microphone).
+// A person: colored circle with the first letter of the name, and a green ring while they speak.
+void App::drawAvatar(ImDrawList* dl, ImVec2 center, float radius, const proto::UserInfo& u, bool talking) const {
+  ImU32 color = nameColor(u.name, settings_.theme == 1);
+  dl->AddCircleFilled(center, radius, alpha(color, 45));
+  // The first letter can be more than one byte (Đ, Č); following bytes start with the bits 10.
+  std::size_t n = 1;
+  while (n < u.name.size() && (static_cast<unsigned char>(u.name[n]) & 0xC0) == 0x80) n++;
+  std::string letter = u.name.substr(0, n);
+  if (n == 1 && letter[0] >= 'a' && letter[0] <= 'z') letter[0] = static_cast<char>(letter[0] - 'a' + 'A');
+  ImFont* f = fonts_.smallBold;
+  ImVec2 ts = textSize(f, letter.c_str());
+  dl->AddText(f, f->FontSize, ImVec2(center.x - ts.x * 0.5f, center.y - ts.y * 0.5f), color, letter.c_str());
+  if (talking) dl->AddCircle(center, radius + px(1.5f), pal_.green, 0, px(2));
+}
+
+// Muted microphone and deafened icons after a name. Returns where the next thing can go.
+float App::drawStateIcons(ImDrawList* dl, float x, float centerY, uint8_t flags) const {
+  ImFont* f = fonts_.small;
+  if (flags & proto::kFlagMicMuted) {
+    ImVec2 ts = textSize(f, ICON_MIC_SLASH);
+    dl->AddText(f, f->FontSize, ImVec2(x, centerY - ts.y * 0.5f), pal_.red, ICON_MIC_SLASH);
+    x += ts.x + px(5);
+  }
+  if (flags & proto::kFlagDeafened) {
+    ImVec2 ts = textSize(f, ICON_HEADPHONES);
+    dl->AddText(f, f->FontSize, ImVec2(x, centerY - ts.y * 0.5f), pal_.red, ICON_HEADPHONES);
+    dl->AddLine(ImVec2(x, centerY - px(6)), ImVec2(x + ts.x, centerY + px(6)), pal_.red, px(1.6f));
+    x += ts.x + px(5);
+  }
+  return x;
+}
+
+// Toolbar button: icon only. It gets a soft background under the mouse and a red one
+// while it is on (e.g. muted microphone).
 bool App::toolButton(const char* id, const char* icon, const char* tooltip, ImU32 color, bool pressed, bool slashed,
                      bool enabled) {
-  float sz = px(30);
+  float sz = px(36);
   ImVec2 p = ImGui::GetCursorScreenPos();
   bool clicked = ImGui::InvisibleButton(id, ImVec2(sz, sz)) && enabled;
   bool hovered = ImGui::IsItemHovered() && enabled;
   bool held = ImGui::IsItemActive() && enabled;
   ImDrawList* dl = ImGui::GetWindowDrawList();
-  ImVec2 q(p.x + sz, p.y + sz);
-  ImU32 under = pal_.face;
-  if (pressed || held) {
-    under = pal_.faceDark;
-    dl->AddRectFilled(p, q, under);
-    bevel(dl, p, q, false);
-  } else if (hovered) {
-    bevel(dl, p, q, true);
-  }
+  ImU32 under = pressed || held ? pal_.accentSoft : hovered ? pal_.panel : pal_.bg;
+  dl->AddRectFilled(p, ImVec2(p.x + sz, p.y + sz), under, px(9));
   ImFont* f = fonts_.icons;
   ImVec2 ts = textSize(f, icon);
-  float off = (pressed || held) ? px(1) : 0.0f;
-  ImVec2 tp(p.x + (sz - ts.x) * 0.5f + off, p.y + (sz - ts.y) * 0.5f + off);
-  dl->AddText(f, f->FontSize, tp, enabled ? color : pal_.treeLine, icon);
+  ImVec2 tp(p.x + (sz - ts.x) * 0.5f, p.y + (sz - ts.y) * 0.5f);
+  dl->AddText(f, f->FontSize, tp, enabled ? color : pal_.faint, icon);
   if (slashed) {
-    ImVec2 a(tp.x, tp.y + px(1)), b(tp.x + ts.x, tp.y + ts.y - px(1));
+    ImVec2 a(tp.x, p.y + px(10)), b(tp.x + ts.x, p.y + sz - px(10));
     dl->AddLine(a, b, under, px(5));
     dl->AddLine(a, b, pal_.red, px(2));
   }
@@ -327,14 +341,12 @@ bool App::toolButton(const char* id, const char* icon, const char* tooltip, ImU3
 }
 
 void App::toolSeparator() {
-  ImGui::SameLine(0, px(6));
+  ImGui::SameLine(0, px(7));
   ImVec2 p = ImGui::GetCursorScreenPos();
-  ImDrawList* dl = ImGui::GetWindowDrawList();
-  float x = p.x + 0.5f;
-  dl->AddLine(ImVec2(x, p.y + px(4)), ImVec2(x, p.y + px(26)), pal_.shadow);
-  dl->AddLine(ImVec2(x + 1, p.y + px(4)), ImVec2(x + 1, p.y + px(26)), pal_.hi);
-  ImGui::Dummy(ImVec2(px(2), px(30)));
-  ImGui::SameLine(0, px(6));
+  float x = std::floor(p.x) + 0.5f;
+  ImGui::GetWindowDrawList()->AddLine(ImVec2(x, p.y + px(9)), ImVec2(x, p.y + px(27)), pal_.faint);
+  ImGui::Dummy(ImVec2(px(1), px(36)));
+  ImGui::SameLine(0, px(7));
 }
 
 // Three small bars like on a phone, and the number: "||| 23 ms", aligned to the right.
@@ -354,24 +366,20 @@ void App::drawPing(ImDrawList* dl, float right, float centerY, int ms, ImU32 tex
   float bottom = std::floor(centerY + px(5));
   for (int i = 0; i < 3; i++) {
     float h = px(4.0f + 3.0f * i);
-    dl->AddRectFilled(ImVec2(x, bottom - h), ImVec2(x + px(3), bottom), i < bars ? color : pal_.treeLine);
+    dl->AddRectFilled(ImVec2(x, bottom - h), ImVec2(x + px(3), bottom), i < bars ? color : pal_.faint, px(1));
     x += px(5);
   }
 }
 
-// Level meter made of small blocks, like on an old cassette player.
+// Level meter: a thin rounded bar, green, then yellow and red when it gets too loud.
 void App::drawMeter(ImDrawList* dl, ImVec2 a, ImVec2 b, float db) const {
-  dl->AddRectFilled(a, b, pal_.well);
-  dl->AddRect(a, b, pal_.shadow);
-  const int blocks = 16;
+  float r = (b.y - a.y) * 0.5f;
+  dl->AddRectFilled(a, b, pal_.faint, r);
   float part = (std::max(-50.0f, std::min(0.0f, db)) + 50.0f) / 50.0f;  // -50 dB .. 0 dB
-  float w = (b.x - a.x - px(4)) / blocks;
-  for (int i = 0; i < blocks; i++) {
-    if (part * blocks <= i) break;
-    ImU32 c = i < 11 ? pal_.green : i < 14 ? pal_.yellow : pal_.red;
-    float x = a.x + px(2) + w * i;
-    dl->AddRectFilled(ImVec2(x, a.y + px(2)), ImVec2(x + w - px(1), b.y - px(2)), c);
-  }
+  float w = (b.x - a.x) * part;
+  if (w < r * 2) return;
+  ImU32 color = part < 0.72f ? pal_.green : part < 0.88f ? pal_.yellow : pal_.red;
+  dl->AddRectFilled(a, ImVec2(a.x + w, b.y), color, r);
 }
 
 // Title in the info panel: icon, name in bold and what it is ("voice channel").
@@ -385,7 +393,7 @@ void App::heading(const char* icon, const std::string& title, const char* kind) 
   ImGui::PopFont();
   ImGui::SameLine();
   ImGui::PushFont(fonts_.small);
-  ImGui::SetCursorPosY(ImGui::GetCursorPosY() + px(2));
+  ImGui::SetCursorPosY(ImGui::GetCursorPosY() + px(3));
   ImGui::TextColored(f4(pal_.dim), "%s", kind);
   ImGui::PopFont();
   ImGui::Dummy(ImVec2(0, px(2)));
@@ -397,8 +405,9 @@ bool App::accentButton(const char* text, ImVec2 size) {
   ImGui::PushStyleColor(ImGuiCol_ButtonHovered, f4(pal_.accentHover));
   ImGui::PushStyleColor(ImGuiCol_ButtonActive, f4(pal_.accent));
   ImGui::PushStyleColor(ImGuiCol_Text, f4(pal_.accentText));
+  ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0, 0, 0, 0));
   bool clicked = ImGui::Button(text, size);
-  ImGui::PopStyleColor(4);
+  ImGui::PopStyleColor(5);
   return clicked;
 }
 
@@ -512,60 +521,47 @@ void App::frame() {
                            ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoScrollWithMouse |
                            ImGuiWindowFlags_MenuBar;
   // Padding applies only to the main window; tooltips and menus keep their own.
-  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(px(5), px(4)));
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(px(12), px(6)));
   ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+  ImGui::PushStyleColor(ImGuiCol_WindowBg, f4(pal_.bg));
   ImGui::Begin("##root", nullptr, flags);
-  ImGui::PopStyleVar(2);
+  ImGui::PopStyleColor();
+  ImGui::PopStyleVar(3);
 
   drawMenuBar(s);
-  ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(px(5), px(5)));
+  float gap = px(10);
+  ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(gap, gap));
   drawToolbar(s);
 
   // Layout: tree and info panel at the top, the log with chat below, the status bar at the very bottom.
   ImVec2 avail = ImGui::GetContentRegionAvail();
-  float gap = px(5);
-  float statusH = px(22);
+  float statusH = px(20);
   float mainH = avail.y - statusH - gap;
-  float logH = std::max(px(150), mainH * 0.36f);
+  float logH = std::max(px(160), mainH * 0.32f);
   float topH = mainH - logH - gap;
-  float treeW = std::clamp(avail.x * 0.42f, px(270), px(460));
+  float treeW = std::clamp(avail.x * 0.38f, px(270), px(420));
 
-  ImDrawList* rootDl = ImGui::GetWindowDrawList();
-  auto sunken = [&]() {
-    ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
-    bevel(rootDl, ImVec2(a.x - 2, a.y - 2), ImVec2(b.x + 2, b.y + 2), false);
-    rootDl->AddRect(ImVec2(a.x - 1, a.y - 1), ImVec2(b.x + 1, b.y + 1), pal_.border);
+  // A card: a panel with rounded corners and a thin border.
+  auto beginCard = [&](const char* id, ImVec2 size, float padding, ImGuiWindowFlags cardFlags) {
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, f4(pal_.panel));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(padding, padding));
+    ImGui::BeginChild(id, size, ImGuiChildFlags_Borders, cardFlags);
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor();
   };
+  const ImGuiWindowFlags still = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
 
-  ImGui::SetCursorPos(ImVec2(ImGui::GetCursorPosX() + 2, ImGui::GetCursorPosY() + 2));
-  ImGui::PushStyleColor(ImGuiCol_ChildBg, f4(pal_.well));
-  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(px(4), px(4)));
-  ImGui::BeginChild("##tree", ImVec2(treeW - 4, topH - 4), ImGuiChildFlags_AlwaysUseWindowPadding);
-  ImGui::PopStyleVar();
+  beginCard("##tree", ImVec2(treeW, topH), px(8), ImGuiWindowFlags_None);
   drawTree(s);
   ImGui::EndChild();
-  ImGui::PopStyleColor();
-  sunken();
-
-  ImGui::SameLine(0, gap + 4);
-  ImGui::PushStyleColor(ImGuiCol_ChildBg, f4(pal_.wellAlt));
-  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
-  ImGui::BeginChild("##info", ImVec2(avail.x - treeW - gap - 4, topH - 4), ImGuiChildFlags_None,
-                    ImGuiWindowFlags_NoScrollbar);
-  ImGui::PopStyleVar();
+  ImGui::SameLine();
+  beginCard("##info", ImVec2(0, topH), 0, still);
   drawInfo(s);
   ImGui::EndChild();
-  ImGui::PopStyleColor();
-  sunken();
-
-  ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 2);
-  ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 4);
-  ImGui::BeginChild("##logpane", ImVec2(avail.x - 4, logH - 4), ImGuiChildFlags_None,
-                    ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+  beginCard("##logpane", ImVec2(0, logH), px(10), still);
   drawLog(s);
   ImGui::EndChild();
-
-  ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 2);
   drawStatusBar(s);
 
   ImGui::PopStyleVar();
@@ -624,15 +620,10 @@ void App::drawToolbar(const Snapshot& s) {
   ImDrawList* dl = ImGui::GetWindowDrawList();
   ImVec2 p = ImGui::GetCursorScreenPos();
   float w = ImGui::GetContentRegionAvail().x;
-  // The toolbar gets lighter toward the top, and there is a sunken line under the menu.
-  dl->AddRectFilledMultiColor(ImVec2(p.x - px(5), p.y - px(2)), ImVec2(p.x + w + px(5), p.y + px(33)), pal_.faceTop,
-                              pal_.faceTop, pal_.face, pal_.face);
-  bevel(dl, ImVec2(p.x - px(5), p.y - px(3)), ImVec2(p.x + w + px(5), p.y - px(1)), false);
-
   bool connected = s.state == ConnState::Connected;
   bool mic = audio_.micMuted, deaf = audio_.deafened;
-  ImGui::SetCursorScreenPos(ImVec2(p.x, p.y + px(1)));
-  ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(px(2), 0));
+  ImGui::SetCursorScreenPos(ImVec2(p.x - px(6), p.y));
+  ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(px(3), 0));
   if (toolButton("##connect", ICON_PLUG, "Connect to a server", pal_.text, false, false, !connected)) {
     showConnect_ = true;
   }
@@ -678,152 +669,124 @@ void App::drawToolbar(const Snapshot& s) {
   if (toolButton("##about", ICON_INFO, "About Dormick", pal_.text, showAbout_)) showAbout_ = !showAbout_;
   ImGui::PopStyleVar();
 
-  // Right: a small light that is on while your voice is going to the server, and its level.
-  bool speaking = connected && s.channel != 0 && audio_.transmitting.load();
-  ImFont* f = speaking ? fonts_.smallBold : fonts_.small;
-  const char* txt = !connected       ? "Offline"
-                    : s.channel == 0 ? "Not in a channel"
-                    : speaking       ? "Transmitting"
-                    : deaf           ? "Deafened"
-                    : mic            ? "Microphone muted"
-                                     : "Voice ready";
+  // Right: a pill with a light that is on while your voice is going to the server, and its level.
+  bool inChannel = connected && s.channel != 0;
+  bool speaking = inChannel && audio_.transmitting.load();
+  ImFont* f = fonts_.small;
+  const char* txt = !connected   ? "Offline"
+                    : !inChannel ? "Not in a channel"
+                    : speaking   ? "Transmitting"
+                    : deaf       ? "Deafened"
+                    : mic        ? "Microphone muted"
+                                 : "Voice ready";
   ImVec2 ts = textSize(f, txt);
-  float cy = p.y + px(16);
-  float x = p.x + w - px(8);
-  if (connected && s.channel != 0) {
-    drawMeter(dl, ImVec2(x - px(90), cy - px(6)), ImVec2(x, cy + px(6)), speaking ? audio_.inputLevelDb.load() : -90.0f);
-    x -= px(100);
+  float meterW = inChannel ? px(80) : 0.0f;
+  float pillW = px(14) + px(16) + ts.x + (inChannel ? px(10) + meterW : 0.0f) + px(14);
+  ImVec2 a(p.x + w - pillW, p.y + px(3)), b(p.x + w, p.y + px(33));
+  float cy = (a.y + b.y) * 0.5f;
+  dl->AddRectFilled(a, b, pal_.panel, px(15));
+  dl->AddRect(a, b, speaking ? pal_.green : pal_.border, px(15));
+  ImU32 lamp = speaking ? pal_.green : (connected && (mic || deaf)) ? pal_.red : inChannel ? pal_.dim : pal_.faint;
+  float x = a.x + px(18);
+  if (speaking) dl->AddCircleFilled(ImVec2(x, cy), px(7), alpha(pal_.green, 70));
+  dl->AddCircleFilled(ImVec2(x, cy), px(4), lamp);
+  x += px(12);
+  dl->AddText(f, f->FontSize, ImVec2(x, cy - ts.y * 0.5f), speaking ? pal_.green : pal_.text, txt);
+  if (inChannel) {
+    x += ts.x + px(10);
+    drawMeter(dl, ImVec2(x, cy - px(3)), ImVec2(x + meterW, cy + px(3)),
+              speaking ? audio_.inputLevelDb.load() : -90.0f);
   }
-  x -= ts.x;
-  dl->AddText(f, f->FontSize, ImVec2(x, cy - ts.y * 0.5f), speaking ? pal_.green : pal_.dim, txt);
-  ImU32 lamp = speaking ? pal_.green : (connected && (mic || deaf)) ? pal_.red : pal_.treeLine;
-  if (speaking) dl->AddCircleFilled(ImVec2(x - px(10), cy), px(7), (pal_.green & 0x00FFFFFF) | 0x40000000);
-  dl->AddCircleFilled(ImVec2(x - px(10), cy), px(4.5f), lamp);
-  dl->AddCircle(ImVec2(x - px(10), cy), px(4.5f), pal_.shadow);
 
-  ImGui::SetCursorScreenPos(ImVec2(p.x, p.y + px(34)));
+  ImGui::SetCursorScreenPos(ImVec2(p.x, p.y + px(36) + ImGui::GetStyle().ItemSpacing.y));
 }
 
 // ----------------------------------------------------------------- tree --
 
-void App::drawTreeRow(int level, bool last, const char* icon, ImU32 iconCol, const std::string& text,
-                      const char* extra, bool bold, bool selected, int pingMs, uint8_t flags, bool talking,
-                      bool* clicked, bool* doubleClicked) {
+void App::drawTreeRow(int level, const char* icon, const proto::UserInfo* avatarOf, const std::string& text,
+                      const char* right, bool current, bool selected, int pingMs, bool talking, bool* clicked,
+                      bool* doubleClicked) {
   ImDrawList* dl = ImGui::GetWindowDrawList();
   ImVec2 p = ImGui::GetCursorScreenPos();
   float w = ImGui::GetContentRegionAvail().x;
-  float h = px(23), step = px(20);
+  float h = px(28);
   ImGui::InvisibleButton("##row", ImVec2(w, h));
   bool hovered = ImGui::IsItemHovered();
   *clicked = ImGui::IsItemClicked(ImGuiMouseButton_Left) || ImGui::IsItemClicked(ImGuiMouseButton_Right);
   *doubleClicked = hovered && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left);
 
-  // Background from the icon to the right edge: selected, under the mouse, or my channel.
-  float x0 = p.x + px(9);
-  float ix = x0 + level * step;
-  ImVec2 r0(ix - px(11), p.y + px(1)), r1(p.x + w, p.y + h - px(1));
-  if (selected) {
-    dl->AddRectFilledMultiColor(r0, r1, pal_.accentHover, pal_.accentHover, pal_.accent, pal_.accent);
-  } else if (hovered) {
-    dl->AddRectFilled(r0, r1, pal_.hover);
-  } else if (bold && level > 0) {
-    dl->AddRectFilled(r0, r1, pal_.mine);
-  }
-  ImU32 textCol = selected ? pal_.accentText : pal_.text;
-  ImU32 dimCol = selected ? pal_.accentText : pal_.dim;
-  ImU32 redCol = selected ? pal_.accentText : pal_.red;
-
-  // Tree lines: down from the parent, then across to the icon.
-  float midY = std::floor(p.y + h * 0.5f) + 0.5f;
-  if (level >= 1) {
-    float lx = std::floor(x0 + (level - 1) * step) + 0.5f;
-    dl->AddLine(ImVec2(lx, p.y), ImVec2(lx, last ? midY : p.y + h), pal_.treeLine);
-    dl->AddLine(ImVec2(lx, midY), ImVec2(lx + step - px(11), midY), pal_.treeLine);
-  }
-  if (level >= 2 && treeMore_) {
-    float lx = std::floor(x0) + 0.5f;
-    dl->AddLine(ImVec2(lx, p.y), ImVec2(lx, p.y + h), pal_.treeLine);
+  if (selected || hovered) {
+    dl->AddRectFilled(ImVec2(p.x, p.y + px(1)), ImVec2(p.x + w, p.y + h - px(1)),
+                      selected ? pal_.accentSoft : pal_.hover, px(7));
   }
 
-  ImFont* rf = fonts_.regular;
-  ImVec2 is = textSize(rf, icon);
-  // A soft ring around the light of whoever is speaking.
-  if (talking) dl->AddCircleFilled(ImVec2(ix, midY), px(10), (pal_.green & 0x00FFFFFF) | 0x50000000);
-  dl->AddText(rf, rf->FontSize, ImVec2(ix - is.x * 0.5f, p.y + (h - is.y) * 0.5f),
-              selected && pingMs == -2 ? pal_.accentText : iconCol, icon);
+  float cy = p.y + h * 0.5f;
+  float ix = p.x + px(17) + level * px(18);
+  if (avatarOf) {
+    drawAvatar(dl, ImVec2(ix, cy), px(10), *avatarOf, talking);
+  } else {
+    ImFont* rf = fonts_.regular;
+    ImVec2 is = textSize(rf, icon);
+    dl->AddText(rf, rf->FontSize, ImVec2(ix - is.x * 0.5f, cy - is.y * 0.5f), current ? pal_.accent : pal_.dim, icon);
+  }
 
-  ImFont* f = bold || talking ? fonts_.bold : rf;
-  float tx = ix + px(14);
-  ImVec2 ts = textSize(f, text.c_str());
-  // A long name must not run into the ping on the right.
-  float right = p.x + w - (pingMs != -2 ? px(72) : px(4));
-  dl->PushClipRect(ImVec2(p.x, p.y), ImVec2(right, p.y + h), true);
-  dl->AddText(f, f->FontSize, ImVec2(tx, p.y + (h - ts.y) * 0.5f), talking && !selected ? pal_.green : textCol,
-              text.c_str());
-  float fx = tx + ts.x + px(8);
-
-  if (extra) {
+  // Ping of a person, or the number of users in a channel, on the far right.
+  float end = p.x + w - px(8);
+  if (right) {
     ImFont* sf = fonts_.small;
-    ImVec2 es = textSize(sf, extra);
-    dl->AddText(sf, sf->FontSize, ImVec2(fx, p.y + (h - es.y) * 0.5f), dimCol, extra);
-    fx += es.x + px(8);
+    ImVec2 rs = textSize(sf, right);
+    dl->AddText(sf, sf->FontSize, ImVec2(end - rs.x, cy - rs.y * 0.5f), pal_.dim, right);
+    end -= rs.x + px(8);
+  } else if (avatarOf) {
+    drawPing(dl, end, cy, pingMs);
+    end -= px(70);
   }
-  // Icons right after the name: muted microphone, deafened.
-  if (flags & proto::kFlagMicMuted) {
-    ImVec2 s2 = textSize(rf, ICON_MIC_SLASH);
-    dl->AddText(rf, rf->FontSize, ImVec2(fx, p.y + (h - s2.y) * 0.5f), redCol, ICON_MIC_SLASH);
-    fx += s2.x + px(6);
-  }
-  if (flags & proto::kFlagDeafened) {
-    ImVec2 s2 = textSize(rf, ICON_HEADPHONES);
-    ImVec2 ip(fx, p.y + (h - s2.y) * 0.5f);
-    dl->AddText(rf, rf->FontSize, ip, redCol, ICON_HEADPHONES);
-    dl->AddLine(ImVec2(ip.x, ip.y + px(1)), ImVec2(ip.x + s2.x, ip.y + s2.y - px(1)), redCol, px(1.6f));
-  }
-  dl->PopClipRect();
 
-  // Ping on the far right (only for users; -2 means "do not show").
-  if (pingMs != -2) drawPing(dl, p.x + w - px(6), midY, pingMs, selected ? pal_.accentText : 0);
+  // A long name must not run into what is on the right.
+  ImFont* f = current ? fonts_.bold : fonts_.regular;
+  float tx = ix + px(18);
+  ImVec2 ts = textSize(f, text.c_str());
+  dl->PushClipRect(p, ImVec2(end, p.y + h), true);
+  dl->AddText(f, f->FontSize, ImVec2(tx, cy - ts.y * 0.5f), talking ? pal_.green : pal_.text, text.c_str());
+  if (avatarOf) drawStateIcons(dl, tx + ts.x + px(8), cy, avatarOf->flags);
+  dl->PopClipRect();
 }
 
 void App::drawTree(const Snapshot& s) {
   if (s.state != ConnState::Connected) {
-    ImGui::Dummy(ImVec2(0, px(4)));
-    ImGui::PushStyleColor(ImGuiCol_Text, pal_.dim);
-    ImGui::TextUnformatted(s.state == ConnState::Disconnected ? "Not connected." : connStateText(s.state));
+    ImGui::SetCursorPos(ImVec2(px(16), px(14)));
+    ImGui::BeginGroup();
+    ImGui::TextUnformatted(s.state == ConnState::Disconnected ? "Not connected" : connStateText(s.state));
     ImGui::PushFont(fonts_.small);
-    ImGui::TextWrapped("Use Connection > Connect, or the plug button on the toolbar.");
-    ImGui::PopFont();
+    ImGui::PushStyleColor(ImGuiCol_Text, pal_.dim);
+    ImGui::TextWrapped("Channels appear here when you connect.");
     ImGui::PopStyleColor();
+    ImGui::PopFont();
+    ImGui::EndGroup();
     return;
   }
 
   ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
   bool clicked = false, dbl = false;
-  treeMore_ = false;
 
   // Root of the tree: the server.
   std::size_t online = s.lobby.size();
   for (const auto& ch : s.channels) online += ch.users.size();
-  char extra[48];
-  std::snprintf(extra, sizeof(extra), "(%zu online)", online);
+  char right[48];
+  std::snprintf(right, sizeof(right), "%zu online", online);
   ImGui::PushID("server");
-  drawTreeRow(0, true, ICON_SERVER, pal_.accent, s.serverName, extra, true, sel_ == Sel::Server, -2, 0, false, &clicked,
-              &dbl);
+  drawTreeRow(0, ICON_SERVER, nullptr, s.serverName, right, true, sel_ == Sel::Server, 0, false, &clicked, &dbl);
   if (clicked) sel_ = Sel::Server;
   ImGui::PopID();
 
   auto userRows = [&](const std::vector<proto::UserInfo>& users) {
-    for (std::size_t i = 0; i < users.size(); i++) {
-      const auto& u = users[i];
+    for (const auto& u : users) {
       bool me = u.id == s.myId;
       bool talk = isTalking(s, u.id);
-      ImU32 ball = talk ? pal_.green : (u.flags & proto::kFlagMicMuted ? pal_.red : pal_.treeLine);
-      if (!talk && !(u.flags & proto::kFlagMicMuted)) ball = settings_.theme == 1 ? rgb(0x7a6667) : rgb(0xbfa3a5);
       ImGui::PushID(u.id);
       bool sel = sel_ == Sel::User && selId_ == u.id;
-      drawTreeRow(2, i + 1 == users.size(), ICON_CIRCLE, ball, u.name, me ? "(you)" : nullptr, me, sel,
-                  pingOf(s, u.id), u.flags, talk, &clicked, &dbl);
+      drawTreeRow(1, nullptr, &u, me ? u.name + " (you)" : u.name, nullptr, me, sel, pingOf(s, u.id), talk, &clicked,
+                  &dbl);
       if (clicked) {
         sel_ = Sel::User;
         selId_ = u.id;
@@ -850,15 +813,13 @@ void App::drawTree(const Snapshot& s) {
   };
 
   // Channels, and under each one the users in it.
-  for (std::size_t i = 0; i < s.channels.size(); i++) {
-    const auto& ch = s.channels[i];
-    bool lastChannel = i + 1 == s.channels.size() && s.lobby.empty();
+  for (const auto& ch : s.channels) {
     bool current = ch.id == s.channel;
-    std::snprintf(extra, sizeof(extra), "(%zu/%u)", ch.users.size(), ch.maxUsers);
+    std::snprintf(right, sizeof(right), "%zu / %u", ch.users.size(), ch.maxUsers);
     ImGui::PushID(1000 + ch.id);
     bool sel = sel_ == Sel::Channel && selId_ == ch.id;
-    drawTreeRow(1, lastChannel, ch.hasPassword ? ICON_LOCK : ICON_VOLUME, current ? pal_.accent : pal_.dim, ch.name,
-                extra, current, sel, -2, 0, false, &clicked, &dbl);
+    drawTreeRow(0, ch.hasPassword ? ICON_LOCK : ICON_VOLUME, nullptr, ch.name, right, current, sel, 0, false, &clicked,
+                &dbl);
     if (clicked) {
       sel_ = Sel::Channel;
       selId_ = ch.id;
@@ -872,18 +833,15 @@ void App::drawTree(const Snapshot& s) {
       if (ImGui::MenuItem("Leave channel", nullptr, false, current)) core_.leave();
       ImGui::EndPopup();
     }
-    treeMore_ = !lastChannel;
     userRows(ch.users);
     ImGui::PopID();
   }
 
   // Users who are in no channel.
   if (!s.lobby.empty()) {
-    std::snprintf(extra, sizeof(extra), "(%zu)", s.lobby.size());
+    std::snprintf(right, sizeof(right), "%zu", s.lobby.size());
     ImGui::PushID("lobby");
-    drawTreeRow(1, true, ICON_USERS, pal_.dim, "Not in a channel", extra, false, false, -2, 0, false, &clicked,
-                &dbl);
-    treeMore_ = false;
+    drawTreeRow(0, ICON_USERS, nullptr, "Not in a channel", right, false, false, 0, false, &clicked, &dbl);
     userRows(s.lobby);
     ImGui::PopID();
   }
@@ -892,11 +850,11 @@ void App::drawTree(const Snapshot& s) {
 
 // ------------------------------------------------------------ info panel --
 
-// One person in the channel view: light, name, level meter, loudness change and ping.
+// One person in the channel view: avatar, name, level meter, loudness change and ping.
 void App::drawPerson(const Snapshot& s, const proto::UserInfo& u, bool sameChannel, float width) {
   ImDrawList* dl = ImGui::GetWindowDrawList();
   ImVec2 p = ImGui::GetCursorScreenPos();
-  float h = px(24);
+  float h = px(34);
   ImGui::PushID(u.id);
   if (ImGui::InvisibleButton("##person", ImVec2(width, h))) {
     sel_ = Sel::User;
@@ -904,35 +862,34 @@ void App::drawPerson(const Snapshot& s, const proto::UserInfo& u, bool sameChann
   }
   ImGui::PopID();
   ImVec2 q(p.x + width, p.y + h);
-  bool me = u.id == s.myId, talk = isTalking(s, u.id), muted = (u.flags & proto::kFlagMicMuted) != 0;
+  bool me = u.id == s.myId, talk = isTalking(s, u.id);
   std::string gain = me ? "" : gainText(u.id);
   if (ImGui::IsItemHovered()) {
-    dl->AddRectFilled(p, q, pal_.hover);
+    dl->AddRectFilled(p, q, pal_.hover, px(8));
     if (sameChannel && !gain.empty()) {
       ImGui::SetTooltip("Loudness changed by %s, so everyone sounds the same.", gain.c_str());
     }
   }
-  dl->AddLine(ImVec2(p.x, q.y - 0.5f), ImVec2(q.x, q.y - 0.5f), pal_.treeLine);
 
-  float cy = std::floor(p.y + h * 0.5f);
-  ImVec2 c(p.x + px(10), cy);
-  if (talk) dl->AddCircleFilled(c, px(8), (pal_.green & 0x00FFFFFF) | 0x50000000);
-  dl->AddCircleFilled(c, px(5), talk ? pal_.green : muted ? pal_.red : pal_.treeLine);
+  float cy = p.y + h * 0.5f;
+  drawAvatar(dl, ImVec2(p.x + px(20), cy), px(12), u, talk);
 
   // The meter is shown only in my channel: I do not hear the others.
-  float meterW = sameChannel ? std::min(px(150), width * 0.32f) : 0.0f;
-  float meterX = q.x - px(140) - meterW;
-  ImFont* f = me || talk ? fonts_.bold : fonts_.regular;
-  dl->PushClipRect(p, ImVec2(sameChannel ? meterX - px(6) : q.x - px(72), q.y), true);
+  float meterW = sameChannel ? std::min(px(150), width * 0.30f) : 0.0f;
+  float meterX = q.x - px(138) - meterW;
+  ImFont* f = me ? fonts_.bold : fonts_.regular;
   std::string name = u.name + (me ? " (you)" : "");
-  dl->AddText(f, f->FontSize, ImVec2(p.x + px(24), cy - f->FontSize * 0.5f), pal_.text, name.c_str());
+  float tx = p.x + px(42);
+  dl->PushClipRect(p, ImVec2(sameChannel ? meterX - px(8) : q.x - px(76), q.y), true);
+  dl->AddText(f, f->FontSize, ImVec2(tx, cy - f->FontSize * 0.5f), talk ? pal_.green : pal_.text, name.c_str());
+  drawStateIcons(dl, tx + textSize(f, name.c_str()).x + px(8), cy, u.flags);
   dl->PopClipRect();
   if (sameChannel) {
-    drawMeter(dl, ImVec2(meterX, cy - px(6)), ImVec2(meterX + meterW, cy + px(6)), levelOf(s, u.id));
+    drawMeter(dl, ImVec2(meterX, cy - px(3)), ImVec2(meterX + meterW, cy + px(3)), levelOf(s, u.id));
     ImFont* sf = fonts_.small;
-    dl->AddText(sf, sf->FontSize, ImVec2(meterX + meterW + px(8), cy - sf->FontSize * 0.5f), pal_.dim, gain.c_str());
+    dl->AddText(sf, sf->FontSize, ImVec2(meterX + meterW + px(10), cy - sf->FontSize * 0.5f), pal_.dim, gain.c_str());
   }
-  drawPing(dl, q.x - px(6), cy, pingOf(s, u.id));
+  drawPing(dl, q.x - px(8), cy, pingOf(s, u.id));
 }
 
 void App::drawInfo(const Snapshot& s) {
@@ -942,24 +899,23 @@ void App::drawInfo(const Snapshot& s) {
 
   // Banner: gradient from red to light red, with the logo.
   float bh = px(64);
-  dl->AddRectFilledMultiColor(p, ImVec2(p.x + w, p.y + bh), pal_.banner1, pal_.banner2, pal_.banner2, pal_.banner1);
-  dl->AddLine(ImVec2(p.x, p.y + bh - 0.5f), ImVec2(p.x + w, p.y + bh - 0.5f), pal_.shadow);
+  drawBanner(dl, p, ImVec2(p.x + w, p.y + bh), ImGui::GetStyle().ChildRounding);
   ImFont* tf = fonts_.title;
-  dl->AddText(tf, tf->FontSize, ImVec2(p.x + px(16), p.y + px(10)), IM_COL32_WHITE, "dormick");
+  dl->AddText(tf, tf->FontSize, ImVec2(p.x + px(18), p.y + px(9)), IM_COL32_WHITE, "dormick");
   ImFont* sf = fonts_.small;
-  dl->AddText(sf, sf->FontSize, ImVec2(p.x + px(17), p.y + px(40)), IM_COL32(255, 255, 255, 215), "voice chat");
+  dl->AddText(sf, sf->FontSize, ImVec2(p.x + px(19), p.y + px(37)), IM_COL32(255, 255, 255, 225), "voice chat");
   if (s.state == ConnState::Connected) {
     ImFont* bf = fonts_.bold;
     ImVec2 ns = textSize(bf, s.serverName.c_str());
     float nx = std::max(p.x + px(140), p.x + w - ns.x - px(16));
-    dl->AddText(bf, bf->FontSize, ImVec2(nx, p.y + px(14)), IM_COL32(255, 255, 255, 235), s.serverName.c_str());
+    dl->AddText(bf, bf->FontSize, ImVec2(nx, p.y + px(12)), IM_COL32_WHITE, s.serverName.c_str());
     ImVec2 us = textSize(sf, s.url.c_str());
     float ux = std::max(p.x + px(140), p.x + w - us.x - px(16));
-    dl->AddText(sf, sf->FontSize, ImVec2(ux, p.y + px(36)), IM_COL32(255, 255, 255, 200), s.url.c_str());
+    dl->AddText(sf, sf->FontSize, ImVec2(ux, p.y + px(37)), IM_COL32(255, 255, 255, 225), s.url.c_str());
   }
   ImGui::Dummy(ImVec2(w, bh));
 
-  ImGui::SetCursorPos(ImVec2(px(16), bh + px(12)));
+  ImGui::SetCursorPos(ImVec2(px(18), bh + px(14)));
   ImGui::BeginGroup();
   ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(px(8), px(5)));
   char buf[160];
@@ -1019,24 +975,32 @@ void App::drawInfo(const Snapshot& s) {
   } else if (sel_ == Sel::Channel) {
     bool current = ch->id == s.channel;
     heading(ch->hasPassword ? ICON_LOCK : ICON_VOLUME, ch->name, "voice channel");
-    std::snprintf(buf, sizeof(buf), "%zu / %u", ch->users.size(), ch->maxUsers);
-    infoRow("Users:", buf);
-    infoRow("Password:", ch->hasPassword ? "yes" : "no");
-    ImGui::Dummy(ImVec2(0, px(2)));
+    std::snprintf(buf, sizeof(buf), "%zu of %u people%s", ch->users.size(), ch->maxUsers,
+                  ch->hasPassword ? ", needs a password" : "");
+    ImGui::PushFont(fonts_.small);
+    ImGui::TextColored(f4(pal_.dim), "%s", buf);
+    ImGui::PopFont();
+
+    // The Join / Leave button is in the top right corner, next to the name.
+    ImVec2 back = ImGui::GetCursorPos();
+    float bw = px(140);
+    ImGui::SetCursorPos(ImVec2(w - px(18) - bw, bh + px(16)));
     if (current) {
-      if (ImGui::Button(ICON_PHONE_SLASH "  Leave channel")) core_.leave();
+      if (ImGui::Button(ICON_PHONE_SLASH "  Leave", ImVec2(bw, 0))) core_.leave();
     } else {
       bool full = ch->users.size() >= ch->maxUsers;
       ImGui::BeginDisabled(full);
-      if (accentButton(full ? "Channel is full" : ICON_VOLUME "  Join channel")) requestJoin(*ch);
+      if (accentButton(full ? "Channel is full" : ICON_VOLUME "  Join", ImVec2(bw, 0))) requestJoin(*ch);
       ImGui::EndDisabled();
     }
-    ImGui::Dummy(ImVec2(0, px(4)));
+    ImGui::SetCursorPos(ImVec2(back.x, back.y + px(6)));
     if (ch->users.empty()) {
       ImGui::TextColored(f4(pal_.dim), "Nobody is here yet.");
     } else {
       // The list scrolls by itself, so a full channel does not push anything out.
-      ImGui::BeginChild("##people", ImVec2(w - px(32), ImGui::GetContentRegionAvail().y - px(8)));
+      // It starts a little to the left, so the avatars line up with the title.
+      ImGui::SetCursorPosX(px(10));
+      ImGui::BeginChild("##people", ImVec2(w - px(20), ImGui::GetContentRegionAvail().y - px(8)));
       ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
       float rowW = ImGui::GetContentRegionAvail().x;
       for (const auto& cu : ch->users) drawPerson(s, cu, current, rowW);
@@ -1086,34 +1050,32 @@ void App::drawLog(const Snapshot& s) {
     scrollChat_ = true;
   }
 
-  float inputH = ImGui::GetFrameHeight() + px(12);  // the message field and the gaps around it
-  ImDrawList* dl = ImGui::GetWindowDrawList();
-  ImGui::SetCursorPos(ImVec2(2, 2));
-  ImGui::PushStyleColor(ImGuiCol_ChildBg, f4(pal_.well));
-  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(px(8), px(6)));
-  ImGui::BeginChild("##lines", ImVec2(ImGui::GetContentRegionAvail().x - 2, ImGui::GetContentRegionAvail().y - inputH),
-                    ImGuiChildFlags_AlwaysUseWindowPadding);
-  ImGui::PopStyleVar();
-  ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(px(6), px(2)));
+  float inputH = ImGui::GetFrameHeight() + px(8);  // the message field and the gap above it
+  ImGui::BeginChild("##lines", ImVec2(0, ImGui::GetContentRegionAvail().y - inputH));
+  ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(px(7), px(3)));
   for (const ChatLine& l : chatCache_) {
+    bool user = l.kind == ChatLine::Kind::User;
+    // System messages are smaller and gray, so the chat between them stands out.
     ImGui::PushFont(fonts_.small);
-    ImGui::SetCursorPosY(ImGui::GetCursorPosY() + px(1));
-    ImGui::TextColored(f4(pal_.dim), "[%s]", l.time.c_str());
-    ImGui::PopFont();
-    ImGui::SameLine();
-    ImGui::SetCursorPosY(ImGui::GetCursorPosY() - px(1));
-    if (l.kind == ChatLine::Kind::User) {
-      ImGui::PushFont(fonts_.bold);
-      ImGui::TextColored(f4(l.who == s.myName ? pal_.accent : nameColor(l.who, settings_.theme == 1)), "%s:",
-                         l.who.c_str());
-      ImGui::PopFont();
-      ImGui::SameLine();
-      ImGui::TextWrapped("%s", l.text.c_str());
-    } else {
-      ImGui::PushStyleColor(ImGuiCol_Text, l.kind == ChatLine::Kind::Error ? pal_.red : pal_.info);
+    if (user) ImGui::SetCursorPosY(ImGui::GetCursorPosY() + px(1.5f));
+    ImGui::TextColored(f4(pal_.dim), "%s", l.time.c_str());
+    ImGui::SameLine(px(44));
+    if (!user) {
+      ImGui::PushStyleColor(ImGuiCol_Text, l.kind == ChatLine::Kind::Error ? pal_.red : pal_.dim);
       ImGui::TextWrapped("%s", l.text.c_str());
       ImGui::PopStyleColor();
+      ImGui::PopFont();
+      continue;
     }
+    ImGui::PopFont();
+    ImGui::SetCursorPosY(ImGui::GetCursorPosY() - px(1.5f));
+    ImGui::PushFont(fonts_.bold);
+    ImGui::TextColored(f4(l.who == s.myName ? pal_.accent : nameColor(l.who, settings_.theme == 1)), "%s",
+                       l.who.c_str());
+    ImGui::PopFont();
+    ImGui::SameLine();
+    ImGui::SetCursorPosY(ImGui::GetCursorPosY() - px(1.5f));
+    ImGui::TextWrapped("%s", l.text.c_str());
   }
   if (scrollChat_) {
     ImGui::SetScrollHereY(1.0f);
@@ -1121,17 +1083,13 @@ void App::drawLog(const Snapshot& s) {
   }
   ImGui::PopStyleVar();
   ImGui::EndChild();
-  ImGui::PopStyleColor();
-  ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
-  bevel(dl, ImVec2(a.x - 2, a.y - 2), ImVec2(b.x + 2, b.y + 2), false);
-  dl->AddRect(ImVec2(a.x - 1, a.y - 1), ImVec2(b.x + 1, b.y + 1), pal_.border);
 
   // Message field and the "Send" button.
-  ImGui::SetCursorPos(ImVec2(0, ImGui::GetCursorPosY() + px(5)));
+  ImGui::SetCursorPosY(ImGui::GetWindowHeight() - ImGui::GetFrameHeight() - px(10));
   bool canChat = s.state == ConnState::Connected && s.channel != 0;
   ImGui::BeginDisabled(!canChat);
-  float sendW = px(84);
-  ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - sendW - px(6));
+  float sendW = px(96);
+  ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - sendW - px(8));
   if (focusChat_ && canChat) {
     ImGui::SetKeyboardFocusHere();
     focusChat_ = false;
@@ -1140,8 +1098,8 @@ void App::drawLog(const Snapshot& s) {
                              : (s.state == ConnState::Connected ? "Join a channel to chat" : "Not connected");
   bool send = ImGui::InputTextWithHint("##message", hint.c_str(), chatBuf_, sizeof(chatBuf_),
                                        ImGuiInputTextFlags_EnterReturnsTrue);
-  ImGui::SameLine(0, px(6));
-  send |= ImGui::Button(ICON_SEND "  Send", ImVec2(sendW, 0));
+  ImGui::SameLine(0, px(8));
+  send |= accentButton(ICON_SEND "  Send", ImVec2(sendW, 0));
   ImGui::EndDisabled();
   if (send && canChat && chatBuf_[0]) {
     core_.sendChat(chatBuf_);
@@ -1156,50 +1114,40 @@ void App::drawStatusBar(const Snapshot& s) {
   ImDrawList* dl = ImGui::GetWindowDrawList();
   ImVec2 p = ImGui::GetCursorScreenPos();
   float w = ImGui::GetContentRegionAvail().x;
-  float h = px(22);
-  ImGui::Dummy(ImVec2(w, h));
+  float h = px(20);
   ImFont* f = fonts_.small;
+  float y = p.y + (h - f->FontSize) * 0.5f;
+  bool connected = s.state == ConnState::Connected;
 
-  std::string state;
-  if (s.state == ConnState::Connected) {
-    state = "Connected to " + s.serverName + " as " + s.myName;
-  } else if (s.state == ConnState::Disconnected) {
-    state = "Not connected";
-  } else {
-    state = std::string(connStateText(s.state)) + " " + s.url;
-  }
-  std::string chan = s.state == ConnState::Connected && s.channel ? "Channel: " + channelName(s, s.channel)
-                                                                  : "Channel: -";
-  char ping[32];
-  if (s.state == ConnState::Connected && s.pingMs >= 0) {
-    std::snprintf(ping, sizeof(ping), "Ping: %d ms", s.pingMs);
-  } else {
-    std::snprintf(ping, sizeof(ping), "Ping: -");
-  }
-  const char* voice = !audioStatus_.empty() ? "Audio problem"
-                      : audio_.deafened     ? "Deafened"
-                      : audio_.micMuted     ? "Mic muted"
-                                            : "Mic on";
+  // Left: a light, and who you are connected as.
+  std::string state = connected                              ? "Connected to " + s.serverName + " as " + s.myName
+                      : s.state == ConnState::Disconnected ? "Not connected"
+                                                           : std::string(connStateText(s.state)) + " " + s.url;
+  dl->AddCircleFilled(ImVec2(p.x + px(8), p.y + h * 0.5f), px(4), connected ? pal_.green : pal_.faint);
 
-  struct Seg { std::string text; float width; ImU32 color; };
-  Seg segs[] = {
-      {state, w * 0.46f, pal_.text},
-      {chan, w * 0.22f, pal_.text},
-      {ping, w * 0.14f, s.state == ConnState::Connected ? pingColor(s.pingMs) : pal_.dim},
-      {voice, 0.0f, (!audioStatus_.empty() || audio_.micMuted || audio_.deafened) ? pal_.red : pal_.text},
+  // Right, from the end: microphone, ping, channel.
+  float x = p.x + w - px(4);
+  auto add = [&](const std::string& text, ImU32 color) {
+    x -= textSize(f, text.c_str()).x;
+    dl->AddText(f, f->FontSize, ImVec2(x, y), color, text.c_str());
+    x -= px(22);
   };
-  float x = p.x;
-  for (int i = 0; i < 4; i++) {
-    float sw = i == 3 ? p.x + w - x : segs[i].width - px(3);
-    ImVec2 a(x, p.y), b(x + sw, p.y + h);
-    bevel(dl, a, b, false);
-    dl->PushClipRect(ImVec2(a.x + 2, a.y), ImVec2(b.x - 2, b.y), true);
-    dl->AddText(f, f->FontSize, ImVec2(a.x + px(6), p.y + (h - f->FontSize) * 0.5f), segs[i].color,
-                segs[i].text.c_str());
-    dl->PopClipRect();
-    x += sw + px(3);
+  bool problem = !audioStatus_.empty();
+  const char* voice = problem            ? "Audio problem"
+                      : audio_.deafened ? "Deafened"
+                      : audio_.micMuted ? "Mic muted"
+                                        : "Mic on";
+  float voiceLeft = x - textSize(f, voice).x;
+  add(voice, problem || audio_.micMuted || audio_.deafened ? pal_.red : pal_.dim);
+  if (connected) {
+    add(s.pingMs >= 0 ? std::to_string(s.pingMs) + " ms" : "- ms", pingColor(s.pingMs));
+    add(s.channel ? channelName(s, s.channel) : "No channel", pal_.dim);
   }
-  if (!audioStatus_.empty() && ImGui::IsMouseHoveringRect(ImVec2(x - w * 0.18f, p.y), ImVec2(p.x + w, p.y + h))) {
+  dl->PushClipRect(p, ImVec2(x, p.y + h), true);
+  dl->AddText(f, f->FontSize, ImVec2(p.x + px(20), y), pal_.dim, state.c_str());
+  dl->PopClipRect();
+  ImGui::Dummy(ImVec2(w, h));
+  if (problem && ImGui::IsMouseHoveringRect(ImVec2(voiceLeft, p.y), ImVec2(p.x + w, p.y + h))) {
     ImGui::SetTooltip("%s", audioStatus_.c_str());
   }
 }
@@ -1207,7 +1155,7 @@ void App::drawStatusBar(const Snapshot& s) {
 // -------------------------------------------------------------- windows --
 
 void App::drawConnectWindow(const Snapshot& s) {
-  ImGui::SetNextWindowSize(ImVec2(px(420), 0), ImGuiCond_Always);
+  ImGui::SetNextWindowSize(ImVec2(px(430), 0), ImGuiCond_Always);
   ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
   if (!ImGui::Begin(ICON_PLUG "  Connect to server###connect", &showConnect_,
                     ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings)) {
@@ -1218,16 +1166,13 @@ void App::drawConnectWindow(const Snapshot& s) {
   {
     // Banner with the logo, the same as in the info panel.
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    ImVec2 pad = ImGui::GetStyle().WindowPadding;
     ImVec2 p = ImGui::GetCursorScreenPos();
-    ImVec2 a(p.x - pad.x + 1, p.y - pad.y), b(a.x + ImGui::GetWindowWidth() - 2, a.y + px(52));
-    dl->PushClipRect(a, b, false);
-    dl->AddRectFilledMultiColor(a, b, pal_.banner1, pal_.banner2, pal_.banner2, pal_.banner1);
-    dl->PopClipRect();
-    dl->AddText(fonts_.title, fonts_.title->FontSize, ImVec2(p.x, a.y + px(7)), IM_COL32_WHITE, "dormick");
-    dl->AddText(fonts_.small, fonts_.small->FontSize, ImVec2(p.x + px(1), a.y + px(33)), IM_COL32(255, 255, 255, 220),
+    ImVec2 b(p.x + ImGui::GetContentRegionAvail().x, p.y + px(62));
+    drawBanner(dl, p, b, px(10), true);
+    dl->AddText(fonts_.title, fonts_.title->FontSize, ImVec2(p.x + px(16), p.y + px(8)), IM_COL32_WHITE, "dormick");
+    dl->AddText(fonts_.small, fonts_.small->FontSize, ImVec2(p.x + px(17), p.y + px(36)), IM_COL32(255, 255, 255, 230),
                 "Talk with your friends.");
-    ImGui::Dummy(ImVec2(0, px(50)));
+    ImGui::Dummy(ImVec2(0, px(64)));
   }
   label(pal_.text, "Server address:");
   ImGui::SetNextItemWidth(-1);
@@ -1305,7 +1250,7 @@ void App::drawPasswordPopup() {
 }
 
 void App::drawSettingsWindow() {
-  ImGui::SetNextWindowSize(ImVec2(px(520), px(560)), ImGuiCond_Appearing);
+  ImGui::SetNextWindowSize(ImVec2(px(520), px(650)), ImGuiCond_Appearing);
   ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
   if (!ImGui::Begin(ICON_GEAR "  Settings###settings", &showSettings_,
                     ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings)) {
@@ -1362,19 +1307,15 @@ void App::drawSettingsWindow() {
       {
         ImDrawList* dl = ImGui::GetWindowDrawList();
         ImVec2 p = ImGui::GetCursorScreenPos();
-        float w = ImGui::GetContentRegionAvail().x, h = px(14);
-        auto toX = [&](float db) { return (std::max(-70.0f, std::min(0.0f, db)) + 70.0f) / 70.0f * (w - 4); };
+        float w = ImGui::GetContentRegionAvail().x, h = px(8), r = h * 0.5f;
+        auto toX = [&](float db) { return (std::max(-70.0f, std::min(0.0f, db)) + 70.0f) / 70.0f * w; };
         float level = audio_.micMuted ? -90.0f : audio_.inputLevelDb.load();
         float thr = audio_.vadThresholdDb.load();
-        dl->AddRectFilled(p, ImVec2(p.x + w, p.y + h), pal_.well);
+        dl->AddRectFilled(p, ImVec2(p.x + w, p.y + h), pal_.faint, r);
         float lx = toX(level);
-        if (lx > 1) {
-          dl->AddRectFilled(ImVec2(p.x + 2, p.y + 2), ImVec2(p.x + 2 + lx, p.y + h - 2),
-                            level >= thr ? pal_.green : pal_.yellow);
-        }
-        float tx = p.x + 2 + toX(thr);
-        dl->AddRectFilled(ImVec2(tx - px(1), p.y - px(2)), ImVec2(tx + px(1), p.y + h + px(2)), pal_.text);
-        bevel(dl, p, ImVec2(p.x + w, p.y + h), false);
+        if (lx > h) dl->AddRectFilled(p, ImVec2(p.x + lx, p.y + h), level >= thr ? pal_.green : pal_.yellow, r);
+        float tx = p.x + toX(thr);
+        dl->AddRectFilled(ImVec2(tx - px(1.5f), p.y - px(3)), ImVec2(tx + px(1.5f), p.y + h + px(3)), pal_.text, px(1));
         ImGui::Dummy(ImVec2(w, h + px(2)));
       }
       ImGui::SetNextItemWidth(-1);
@@ -1441,7 +1382,7 @@ void App::drawSettingsWindow() {
 }
 
 void App::drawStatsWindow(const Snapshot& s) {
-  ImGui::SetNextWindowSize(ImVec2(px(640), px(300)), ImGuiCond_Appearing);
+  ImGui::SetNextWindowSize(ImVec2(px(740), px(300)), ImGuiCond_Appearing);
   ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
   if (!ImGui::Begin(ICON_CHART "  Voice statistics###stats", &showStats_,
                     ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings)) {
@@ -1509,7 +1450,7 @@ void App::drawAboutWindow() {
   ImGui::Dummy(ImVec2(0, px(4)));
   ImGui::PushFont(fonts_.small);
   ImGui::TextColored(f4(pal_.dim), "Libraries: Dear ImGui, GLFW, PortAudio, Opus, IXWebSocket.");
-  ImGui::TextColored(f4(pal_.dim), "Fonts: DejaVu Sans, Font Awesome Free (SIL OFL 1.1).");
+  ImGui::TextColored(f4(pal_.dim), "Fonts: Noto Sans, Font Awesome Free (SIL OFL 1.1).");
   ImGui::TextColored(f4(pal_.dim), "github.com/hodzicmirza/dormick");
   ImGui::PopFont();
   ImGui::Separator();

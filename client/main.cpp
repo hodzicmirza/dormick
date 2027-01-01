@@ -39,7 +39,7 @@ static ImFont* loadFont(const unsigned char* data, std::size_t size, float px, f
   ic.MergeMode = true;
   ic.PixelSnapH = true;
   ic.GlyphMinAdvanceX = iconPx;  // all icons the same width, so they line up nicely
-  ic.GlyphOffset = ImVec2(0, (px - iconPx) * 0.5f);
+  ic.GlyphOffset = ImVec2(0, (px - iconPx) * 0.5f - px * 0.08f);  // on the same height as the letters
   io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(dormick_font_icons_data),
                                  static_cast<int>(dormick_font_icons_size), iconPx, &ic, iconRanges);
   return font;
@@ -62,7 +62,7 @@ int main(int, char**) {
   glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
 #endif
 
-  GLFWwindow* window = glfwCreateWindow(1100, 700, "Dormick", nullptr, nullptr);
+  GLFWwindow* window = glfwCreateWindow(1100, 740, "Dormick", nullptr, nullptr);
   if (!window) {
     glfwTerminate();
     return 1;
@@ -89,12 +89,12 @@ int main(int, char**) {
 #endif
 
   dormick::Fonts fonts;
-  fonts.regular = loadFont(dormick_font_regular_data, dormick_font_regular_size, 15.0f * scale, 14.0f * scale);
-  fonts.bold = loadFont(dormick_font_bold_data, dormick_font_bold_size, 15.0f * scale, 14.0f * scale);
-  fonts.small = loadFont(dormick_font_regular_data, dormick_font_regular_size, 12.5f * scale, 11.5f * scale);
-  fonts.smallBold = loadFont(dormick_font_bold_data, dormick_font_bold_size, 12.0f * scale, 11.0f * scale);
-  fonts.icons = loadFont(dormick_font_regular_data, dormick_font_regular_size, 18.0f * scale, 17.0f * scale);
-  fonts.title = loadFont(dormick_font_bold_data, dormick_font_bold_size, 24.0f * scale, 20.0f * scale);
+  fonts.regular = loadFont(dormick_font_regular_data, dormick_font_regular_size, 18.0f * scale, 14.0f * scale);
+  fonts.bold = loadFont(dormick_font_bold_data, dormick_font_bold_size, 18.0f * scale, 14.0f * scale);
+  fonts.small = loadFont(dormick_font_regular_data, dormick_font_regular_size, 15.5f * scale, 12.0f * scale);
+  fonts.smallBold = loadFont(dormick_font_bold_data, dormick_font_bold_size, 15.5f * scale, 12.0f * scale);
+  fonts.icons = loadFont(dormick_font_regular_data, dormick_font_regular_size, 20.0f * scale, 16.0f * scale);
+  fonts.title = loadFont(dormick_font_bold_data, dormick_font_bold_size, 27.0f * scale, 20.0f * scale);
   fonts.scale = scale;
 
   ImGui_ImplGlfw_InitForOpenGL(window, true);

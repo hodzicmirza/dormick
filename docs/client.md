@@ -2,9 +2,9 @@
 
 (For the browser version see [web.md](web.md).)
 
-The client looks like the classic voice chat programs of the 2000s (menu,
-toolbar, channel tree), but in light red colors. This document explains
-every part of the window.
+The client has the layout of the well-known voice chat programs (menu, toolbar,
+channel tree), drawn as clean cards in light red colors. This document
+explains every part of the window.
 
 ![Light red theme](images/light.png)
 
@@ -83,7 +83,7 @@ Cloudflare), and a local address or an address with a port means a plain one.
 ### Toolbar
 
 Icons only. Hovering an icon shows a description. A button that is turned on
-(for example a muted microphone) stays pressed in.
+(for example a muted microphone) has a red background.
 
 | Icon | What it does |
 |---|---|
@@ -111,21 +111,22 @@ you the audio of others (saves bandwidth).
 - At the top is the server, below it the channels, and below each channel the
   users in it. At the bottom is the **Not in a channel** group: connected
   users who are in no channel (they hear nobody and nobody hears them).
-- **One click** selects an item (red background), and details show on the
+- **One click** selects an item (light red background), and details show on the
   right.
 - **Double-click a channel** = join it. Right-click gives a menu (Join
   channel / Leave channel).
 - The channel you are in is bold, with a red speaker icon. A lock icon means
   the channel has a password; joining opens a password window.
-- `(6/20)` is the number of users and the most allowed.
-- For each user: a light, the name and the **ping** on the right, as bars and a
+- `6 / 20` is the number of users and the most allowed.
+- For each user: a circle with the first letter of the name, the name and the
+  **ping** on the right, as bars and a
   number. The ping is
   green under 80 ms, yellow up to 160 ms, and red above that. `- ms` means
   the ping has not been measured yet (the first few seconds after
   connecting).
-- **A green light and a green name** mean that person is speaking right now. A red light and
-  a red crossed-out microphone icon: they muted their microphone. Red
-  crossed-out headphones: they are deafened.
+- **A green ring and a green name** mean that person is speaking right now. A red
+  crossed-out microphone icon: they muted their microphone. Red crossed-out
+  headphones: they are deafened.
 - Hovering a user shows the name, ping and state. Right-clicking yourself
   gives a menu with mute, deafen and leave channel.
 
@@ -150,7 +151,7 @@ person up or down so that everyone sounds the same. Click a person for details.
 
 ### Bottom: log and chat
 
-The log shows system messages (green: connecting, who joined or left) and
+The log shows system messages (gray: connecting, who joined or left) and
 errors (red), and between them chat messages from your channel, each with a
 time. A message is shown only once the server confirms it, so what you see is
 what the others saw.

@@ -21,13 +21,13 @@ Browser and desktop users meet in the same channels.
   person speaking.
 - Text chat in each channel.
 - **Everyone's ping** next to their name, colored green, yellow or red.
-- A green light next to whoever is speaking, and icons for a muted
+- A green ring around whoever is speaking, and icons for a muted
   microphone or a deafened user.
 - **Same loudness for everyone**: quiet people are turned up and loud ones
   down, automatically, so nobody in a channel stands out.
 - Voice activity detection: silence is not sent.
 - Jitter buffer and packet loss concealment (Opus PLC).
-- A classic desktop interface in light red: menu bar, toolbar with icons
+- A clean, modern interface in light red: menu bar, toolbar with icons
   (connect, mute, deafen, leave channel, settings), a tree of channels and
   users, an info panel with a level meter for everyone in the channel, a log
   with the chat, and a status bar. There is also a dark theme. Shortcuts: F9 mute, F10 deafen.
@@ -204,7 +204,7 @@ them installed:
 - [Opus](https://opus-codec.org/): voice codec
 - [PortAudio](https://www.portaudio.com/): sound card on every system
 - [Dear ImGui](https://github.com/ocornut/imgui) and [GLFW](https://www.glfw.org/): interface
-- Fonts: [DejaVu Sans](https://dejavu-fonts.github.io/) and
+- Fonts: [Noto Sans](https://fonts.google.com/noto/specimen/Noto+Sans) and
   [Font Awesome Free](https://fontawesome.com/) icons (SIL OFL 1.1), see
   [client/assets](client/assets/README.md)
 

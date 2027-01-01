@@ -2,7 +2,7 @@
 
 | File | What | License |
 |---|---|---|
-| DejaVuSans.ttf, DejaVuSans-Bold.ttf | text (subset: Latin, Latin Extended-A, punctuation) | DejaVu (free, see LICENSE-DejaVu.txt) |
+| NotoSans-Regular.ttf, NotoSans-SemiBold.ttf | text, a subset of Noto Sans: Latin, Latin Extended-A, punctuation | SIL OFL 1.1 (see LICENSE-NotoSans.txt) |
 | fa-solid-subset.ttf | icons, a subset of Font Awesome Free 6.7.2 Solid | SIL OFL 1.1 (see LICENSE-FontAwesome.txt) |
 
 All fonts are embedded into the client at build time (cmake/EmbedFile.cmake).

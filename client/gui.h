@@ -23,20 +23,17 @@ struct Fonts {
   float scale = 1.0f;           // for screens with a higher pixel density
 };
 
-// Colors of one theme. The look is "classic" (like old desktop programs from
-// the 2000s): raised buttons and sunken panels are drawn with two lines,
-// a light one (hi) and a dark one (shadow).
+// Colors of one theme: calm panels with rounded corners on a light background,
+// and one red accent for what matters.
 struct Palette {
-  ImU32 face, faceDark;        // window and bar background
-  ImU32 faceTop;               // top of the toolbar gradient
-  ImU32 mine;                  // row of the channel I am in
-  ImU32 well, wellAlt;         // white panels (tree, log) and the info panel
-  ImU32 hi, shadow, border;    // borders for the 3D effect
-  ImU32 text, dim, treeLine;
-  ImU32 accent, accentHover, accentText;  // selected row, main buttons
-  ImU32 hover;
-  ImU32 banner1, banner2;      // color gradient in the info panel banner
-  ImU32 green, red, yellow, info;
+  ImU32 bg;                    // behind everything
+  ImU32 panel, panelAlt;       // cards; fields and buttons on them
+  ImU32 border, hover;
+  ImU32 text, dim, faint;      // text, less important text, things that are off
+  ImU32 accent, accentHover, accentText;
+  ImU32 accentSoft;            // selected row, pressed button
+  ImU32 banner1, banner2;      // color gradient in the banner
+  ImU32 green, red, yellow;
 };
 
 // The whole client window. It is drawn again every frame (Dear ImGui is
@@ -66,9 +63,10 @@ class App {
   void drawMenuBar(const Snapshot& s);
   void drawToolbar(const Snapshot& s);
   void drawTree(const Snapshot& s);
-  void drawTreeRow(int level, bool last, const char* icon, ImU32 iconCol, const std::string& text,
-                   const char* extra, bool bold, bool selected, int pingMs, uint8_t flags, bool talking,
-                   bool* clicked, bool* doubleClicked);
+  // One row of the tree. avatarOf != nullptr draws a person, otherwise "icon" is shown.
+  void drawTreeRow(int level, const char* icon, const proto::UserInfo* avatarOf, const std::string& text,
+                   const char* right, bool current, bool selected, int pingMs, bool talking, bool* clicked,
+                   bool* doubleClicked);
   void drawPerson(const Snapshot& s, const proto::UserInfo& u, bool sameChannel, float width);
   void drawInfo(const Snapshot& s);
   void drawLog(const Snapshot& s);
@@ -83,7 +81,8 @@ class App {
 
   // Drawing helpers
   float px(float v) const { return v * fonts_.scale; }
-  void bevel(ImDrawList* dl, ImVec2 a, ImVec2 b, bool raised) const;
+  void drawBanner(ImDrawList* dl, ImVec2 a, ImVec2 b, float rounding, bool allCorners = false) const;
+  void drawAvatar(ImDrawList* dl, ImVec2 center, float radius, const proto::UserInfo& u, bool talking) const;
   bool toolButton(const char* id, const char* icon, const char* tooltip, ImU32 color, bool pressed = false,
                   bool slashed = false, bool enabled = true);
   void toolSeparator();
@@ -91,6 +90,7 @@ class App {
   void drawMeter(ImDrawList* dl, ImVec2 a, ImVec2 b, float db) const;
   void heading(const char* icon, const std::string& title, const char* kind);
   bool accentButton(const char* text, ImVec2 size = ImVec2(0, 0));
+  float drawStateIcons(ImDrawList* dl, float x, float centerY, uint8_t flags) const;
   void infoRow(const char* label, const char* value, ImU32 color = 0);
   ImU32 pingColor(int ms) const;
   int pingOf(const Snapshot& s, uint16_t id) const;
@@ -129,7 +129,6 @@ class App {
 
   Sel sel_ = Sel::Server;
   int selId_ = 0;  // channel or user ID, depending on sel_
-  bool treeMore_ = false;  // are there more channels below (for the vertical tree line)
 
   std::vector<ChatLine> chatCache_;
   uint64_t chatVersion_ = ~0ull;

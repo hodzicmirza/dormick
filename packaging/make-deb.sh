@@ -13,7 +13,7 @@ strip "$PKG/usr/bin/dormick"
 install -Dm644 "$ROOT/packaging/dormick.desktop" "$PKG/usr/share/applications/dormick.desktop"
 install -Dm644 "$ROOT/client/assets/icon.png" "$PKG/usr/share/icons/hicolor/512x512/apps/dormick.png"
 install -d "$PKG/usr/share/doc/dormick"
-cat "$ROOT/client/assets/LICENSE-DejaVu.txt" "$ROOT/client/assets/LICENSE-FontAwesome.txt" \
+cat "$ROOT/client/assets/LICENSE-NotoSans.txt" "$ROOT/client/assets/LICENSE-FontAwesome.txt" \
   > "$PKG/usr/share/doc/dormick/copyright"
 
 # The X11 libraries are opened by GLFW while the app runs, so they are listed by hand.

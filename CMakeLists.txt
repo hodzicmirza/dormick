@@ -105,8 +105,8 @@ if(DORMICK_BUILD_CLIENT)
   # Fonts and the window icon are embedded in the program as byte arrays, so the
   # letters č ć š đ ž and the icons work on every operating system.
   set(_fonts
-    "DejaVuSans.ttf|dormick_font_regular"
-    "DejaVuSans-Bold.ttf|dormick_font_bold"
+    "NotoSans-Regular.ttf|dormick_font_regular"
+    "NotoSans-SemiBold.ttf|dormick_font_bold"
     "fa-solid-subset.ttf|dormick_font_icons"
     "icon48.rgba|dormick_icon")
   set(_font_cpps "")
