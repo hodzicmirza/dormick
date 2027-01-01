@@ -23,12 +23,14 @@ Browser and desktop users meet in the same channels.
 - **Everyone's ping** next to their name, colored green, yellow or red.
 - A green light next to whoever is speaking, and icons for a muted
   microphone or a deafened user.
+- **Same loudness for everyone**: quiet people are turned up and loud ones
+  down, automatically, so nobody in a channel stands out.
 - Voice activity detection: silence is not sent.
 - Jitter buffer and packet loss concealment (Opus PLC).
 - A classic desktop interface in light red: menu bar, toolbar with icons
   (connect, mute, deafen, leave channel, settings), a tree of channels and
-  users, an info panel for whatever is selected, a log with the chat, and a
-  status bar. There is also a dark theme. Shortcuts: F9 mute, F10 deafen.
+  users, an info panel with a level meter for everyone in the channel, a log
+  with the chat, and a status bar. There is also a dark theme. Shortcuts: F9 mute, F10 deafen.
 - **Web app**: the same voice chat in the browser (Chrome, Edge, Firefox),
   with nothing to install. It is built into the server and speaks the same
   protocol as the desktop app. See [docs/web.md](docs/web.md).
@@ -45,18 +47,23 @@ Browser and desktop users meet in the same channels.
 
 ## Download
 
-Ready-made apps, no build needed (always the latest version):
+Only the app, ready to use. Nothing to build and no need to clone this repository:
 
-| System | Download |
-|---|---|
-| Windows 10/11 (64-bit) | [dormick-windows-x64.zip](https://github.com/hodzicmirza/dormick/releases/latest/download/dormick-windows-x64.zip) |
-| macOS (Apple Silicon) | [dormick-macos-arm64.zip](https://github.com/hodzicmirza/dormick/releases/latest/download/dormick-macos-arm64.zip) |
-| Linux x86_64 (app + server) | [dormick-linux-x86_64.tar.gz](https://github.com/hodzicmirza/dormick/releases/latest/download/dormick-linux-x86_64.tar.gz) |
+| System | Download | Then |
+|---|---|---|
+| Windows 10/11 (64-bit) | [Dormick-Windows-x64.exe](https://github.com/hodzicmirza/dormick/releases/latest/download/Dormick-Windows-x64.exe) | double-click it; there is no installer |
+| macOS 11+ (Apple Silicon) | [Dormick-macOS-arm64.dmg](https://github.com/hodzicmirza/dormick/releases/latest/download/Dormick-macOS-arm64.dmg) | open it and drag Dormick to Applications |
+| Linux x86_64 (Debian 12, Ubuntu 22.04 and newer) | [Dormick-Linux-x86_64.deb](https://github.com/hodzicmirza/dormick/releases/latest/download/Dormick-Linux-x86_64.deb) | `sudo apt install ./Dormick-Linux-x86_64.deb`, then start Dormick from the menu |
 
-All files and notes are on the [Releases page](https://github.com/hodzicmirza/dormick/releases/latest). The apps are not
-signed: on Windows click *More info -> Run anyway*, on macOS right-click the
-app and choose *Open* the first time. On Linux install
-`libopus0 libportaudio2 libgl1` first.
+The apps are not signed with a paid certificate, so the first start needs one
+extra click:
+
+- **Windows** ("Windows protected your PC"): *More info -> Run anyway*.
+- **macOS** ("cannot be verified"): *System Settings -> Privacy & Security ->
+  Open Anyway*; on older versions right-click the app and choose *Open*.
+
+On any other system use the web app. To run your own server, see
+[docs/server-and-cloudflare.md](docs/server-and-cloudflare.md).
 
 ## How it works
 
@@ -178,7 +185,8 @@ common/      protocol (protocol.h/.cpp) and jitter buffer, shared by server and 
 server/      server (Crow: HTTP + WebSocket) and its configuration
 client/      desktop app: network, Opus, mixer, PortAudio, Dear ImGui interface
 tools/       dormick_bot, a console client for testing a server
-tests/       tests (protocol, jitter buffer, Opus/mixer, configuration, integration)
+tests/       tests (protocol, jitter buffer, Opus/mixer, web app, configuration, integration)
+packaging/   the .deb, .dmg and .exe details of the desktop app
 deploy/      systemd service, Cloudflare Tunnel example, channel list
 web/         the page the server shows at https://your-address/
 cmake/       CMake helpers (dependencies, embedding fonts)

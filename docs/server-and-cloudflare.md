@@ -39,39 +39,23 @@ on port forwarding does not matter. The Dormick server listens only on
 `127.0.0.1`, so nobody on the network can reach it directly, around the
 tunnel.
 
-## 1. Server: download or build
+## 1. Build the server
 
-### 1a. Easiest: the prebuilt server from the Release
-
-The Linux package on the Releases page contains `dormick_server` (with no
-extra libraries needed), `channels.txt`, `dormick.service` and the web page:
-
-```bash
-curl -LO https://github.com/hodzicmirza/dormick/releases/latest/download/dormick-linux-x86_64.tar.gz
-tar xzf dormick-linux-x86_64.tar.gz
-cd dormick-linux-x86_64
-./dormick_server --help
-```
-
-Then go to step 2. The files are the same, only without `build/` and
-`deploy/` in front of the names (for example
-`sudo cp dormick_server channels.txt /opt/dormick/`).
-
-### 1b. Or build from source
+Releases contain only the desktop app. The server is built on the machine where
+it runs, which takes a minute or two.
 
 ```bash
 sudo apt update
-sudo apt install build-essential cmake ninja-build git pkg-config libssl-dev libopus-dev
+sudo apt install build-essential cmake ninja-build git
 git clone https://github.com/hodzicmirza/dormick.git
 cd dormick
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DDORMICK_BUILD_CLIENT=OFF
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DDORMICK_BUILD_CLIENT=OFF -DDORMICK_BUILD_TESTS=OFF
 cmake --build build
-ctest --test-dir build --output-on-failure
 ```
 
-`-DDORMICK_BUILD_CLIENT=OFF` skips the GUI (a server does not need it). The
-tests still use the client core, so `libssl-dev` and `libopus-dev` are needed.
-If you do not need the tests either, add `-DDORMICK_BUILD_TESTS=OFF`.
+The two `OFF` options skip the desktop app and the tests, which a server does
+not need. (Every push is also built by GitHub Actions: the artifact
+`server-linux` has a ready server, but you must be logged in to download it.)
 
 Quick check:
 
@@ -227,15 +211,30 @@ From any other computer (or a phone on mobile data):
 
 ## 4. Updating the server
 
+**Only the web app changed** (the release notes say so): replace one file. The
+server reads it again for every visitor, so no restart is needed and nobody is
+disconnected.
+
 ```bash
-curl -LO https://github.com/hodzicmirza/dormick/releases/latest/download/dormick-linux-x86_64.tar.gz
-tar xzf dormick-linux-x86_64.tar.gz
-sudo cp dormick-linux-x86_64/dormick_server /opt/dormick/
-sudo cp dormick-linux-x86_64/web/index.html /opt/dormick/web/
-sudo systemctl restart dormick
+sudo curl -fL -o /opt/dormick/web/index.html https://raw.githubusercontent.com/hodzicmirza/dormick/main/web/index.html
 ```
 
-`channels.txt` is not overwritten, so your channels stay.
+**The server changed too**: build the new version in the folder from step 1 and
+replace the program. It must be stopped first, otherwise `cp` says
+"Text file busy".
+
+```bash
+cd dormick
+git pull
+cmake --build build
+sudo systemctl stop dormick
+sudo cp build/dormick_server /opt/dormick/
+sudo cp web/index.html /opt/dormick/web/
+sudo systemctl start dormick
+```
+
+`channels.txt` and `/etc/systemd/system/dormick.service` are not touched, so
+your channels and your port stay as they are.
 
 ## 5. Security
 

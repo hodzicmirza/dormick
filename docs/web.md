@@ -6,8 +6,9 @@ is nothing to install, and people in the browser and in the desktop app are in
 the same channels and hear each other.
 
 It looks like the desktop app: a toolbar (disconnect, mute, deafen, leave
-channel, settings), a tree of channels and users with everyone's ping, an info
-panel, the chat log and a status bar. F9 mutes the microphone, F10 deafens.
+channel, settings, same loudness, theme), a tree of channels and users with
+everyone's ping, an info panel with a level meter for everyone in the channel,
+the chat log and a status bar. F9 mutes the microphone, F10 deafens.
 Double-click a channel to join it (on a phone: tap it, then **Join channel**).
 
 ## Browsers
@@ -34,12 +35,13 @@ builds it into the server (`cmake/EmbedFile.cmake`), so the server serves it on
 | AudioWorklet | runs in the browser's audio thread: passes microphone samples to the page and plays a small buffer (60 ms) for every speaker, mixed together |
 | `Resampler` | the sound card may run at 44.1 kHz; the protocol is always 48 kHz |
 | Voice activity | the same idea as the desktop app: frames quieter than the level in *Settings* are not sent, with 400 ms of "hang time" |
+| `VoiceLeveler` | makes everyone equally loud, the same as `client/voice_leveler.cpp`; see [audio.md](audio.md#9-same-loudness-for-everyone) |
 | WebCodecs `AudioEncoder` / `AudioDecoder` | Opus, 20 ms frames, 32 kbit/s, one decoder per speaker |
 
 The browser's own echo cancellation, noise suppression and automatic gain are
 turned on, which helps when people do not use headphones.
 
-Settings (nickname, voice level, gain, volume, microphone) are saved in the
+Settings (nickname, voice level, gain, volume, microphone, theme) are saved in the
 browser's `localStorage` and never leave the computer.
 
 ## Security

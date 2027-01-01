@@ -19,7 +19,7 @@ in GitHub Actions. The test framework is small and written in the project
 (`tests/check.h`): `TEST(name)`, `CHECK(cond)`, `CHECK_EQ(a, b)`,
 `REQUIRE(cond)`.
 
-## What is tested (68 tests)
+## What is tested (81 tests)
 
 ### `test_protocol`: the protocol (13)
 
@@ -44,7 +44,7 @@ a lost packet (`Lost`), a late packet, a duplicate, `seq` wrapping past 65535,
 an overfull buffer, refilling after running empty, resuming after a long
 silence without fake losses, skipping a large gap.
 
-### `test_audio`: Opus and the mixer (11)
+### `test_audio`: Opus, the mixer and the leveler (20)
 
 - Opus: 1 second of audio is under 6000 bytes (raw float32 would be 192000).
 - An Opus round trip keeps the sound level (a 0.5 sine -> about -9 dB).
@@ -55,8 +55,21 @@ silence without fake losses, skipping a large gap.
 - Two loud speakers: the sum is clamped to 1.0 (no crackling).
 - A lost packet: its place is not silence (PLC works).
 - `keepOnly`, volume 0, silence with no packets.
+- **Same loudness**: five people with microphones from -38 to -3 dB speak in one
+  channel, through real Opus and the real mixer, and the difference at the
+  output must be under 2 dB (it is about 0.03 dB).
+- The leveler: a loud voice is turned down within 200 ms, a person who moves
+  away is turned up again, noise in pauses is not boosted, the boost has a limit,
+  a sudden shout is neither over 1.0 nor distorted, and it can be turned off.
 - Turning a server address into a URL (`dormick.example.com` ->
   `wss://.../ws` and so on).
+
+### `test_web.js`: the web app (4)
+
+Runs with Node.js, if it is installed. It cuts the protocol and the leveler out of
+`web/index.html` and checks a message from `protocol.md`, that five people end
+up equally loud **and at the same level as in the desktop app**, noise in
+pauses, and a sudden shout.
 
 ### `test_config`: server configuration (3)
 

@@ -2,7 +2,8 @@
 
 This document follows one piece of voice through the whole system and
 explains why each step is done the way it is. The code is in
-`client/audio_engine.*`, `client/opus_codec.*`, `client/voice_mixer.*` and
+`client/audio_engine.*`, `client/opus_codec.*`, `client/voice_mixer.*`,
+`client/voice_leveler.*` and
 `common/jitter_buffer.h`.
 
 ```
@@ -14,7 +15,7 @@ MICROPHONE                                                         SPEAKERS
    v                                                                   |
 [frame queue] --> [sender thread]                            [VoiceMixer.mix]
                    | gain, clamp to -1..1                       | for each speaker:
-                   | VAD: is anyone speaking?                   |   jitter buffer -> Opus decoder
+                   | VAD: is anyone speaking?                   |   jitter buffer -> Opus decoder -> leveler
                    | Opus encoder (~80 bytes)                   | sum, volume, clamp to -1..1
                    v                                            ^
              Audio(seq, opus) --> SERVER --> AudioOut(id, seq, opus) --> VoiceMixer.push
@@ -176,6 +177,7 @@ silence, because inventing for longer sounds robotic.
 - its own jitter buffer,
 - its own Opus decoder (a decoder keeps state between packets, so two
   speakers must not share one),
+- its own leveler (see below),
 - the rest of the decoded frame that has not been played yet.
 
 The sound card's output callback asks for any number of samples (for example
@@ -193,7 +195,41 @@ The mixer also remembers when a real packet was last played from each
 speaker. Whoever spoke in the last 300 ms gets a green light in the
 interface.
 
-## 9. Total latency
+## 9. Same loudness for everyone
+
+People have different microphones: one person is barely heard, another one
+shouts. `VoiceLeveler` fixes that on the **listener's** side, separately for
+every speaker, right after the Opus decoder. For each 20 ms frame:
+
+1. Measure the loudness in dB. Under **-55 dB** it is noise, not a voice: the
+   gain stays where it is, so pauses do not turn into loud hiss.
+2. Update the estimate of how loud this person speaks. It rises quickly (a loud
+   person must not hurt) and falls slowly (about a second), so syllables and
+   pauses between words do not make the sound "pump".
+3. Wanted gain = **-20 dB** (the target) minus the estimate, between -30 and
+   +24 dB. The real gain moves toward it by at most 0.5 dB up or 4 dB down per
+   frame.
+4. If the peak of the frame would still go over -2 dB, for example when a quiet
+   person suddenly shouts, the gain drops right away.
+5. Apply the gain. A change is spread over 5 ms so it is not heard as a click,
+   and whatever is still too high is rounded off instead of cut.
+
+Measured with five synthetic voices through real Opus (EBU R128):
+
+| Voice | Microphone | Before | After |
+|---|---|---|---|
+| 1 | -24 dB | -45.1 LUFS | -23.7 LUFS |
+| 2 | -8 dB | -36.5 LUFS | -23.2 LUFS |
+| 3 | -16 dB | -36.2 LUFS | -23.5 LUFS |
+| 4 | 0 dB | -22.0 LUFS | -22.7 LUFS |
+| 5 | +8 dB | -8.9 LUFS | -21.6 LUFS |
+
+The difference between the loudest and the quietest person went from 36 to
+about 2 LU, which is hardly noticeable. Nothing changes in the protocol or on
+the server, and everyone can turn it off for themselves. The web app has the
+same code in JavaScript.
+
+## 10. Total latency
 
 | Part | Roughly |
 |---|---|
@@ -212,9 +248,10 @@ similar range.
 small packets for up to 40 ms. Before the patch the ping on localhost was
 45 ms, after it 0 ms (see `docs/testing.md`).
 
-## 10. Statistics
+## 11. Statistics
 
-In the client, *Help -> Voice statistics* shows for each speaker: received,
+In the client, *Help -> Voice statistics* shows for each speaker: how much the
+leveler turns them up or down, received,
 played, lost and late packets, underruns (how many times the buffer ran empty
 in the middle of speech) and the current buffer size. Many underruns mean an
 unstable network.

@@ -16,11 +16,14 @@ On start the **Connect to server** window opens. Later you can open it from
 *Connection -> Connect...* or with the plug button on the toolbar.
 
 1. Download the app from the [Releases](https://github.com/hodzicmirza/dormick/releases/latest)
-   page (or with the "Download" link on the server's web app), unpack it
-   and run `dormick` (Windows: `dormick.exe`, macOS: `dormick.app`). The app
-   is not signed: on Windows click *More info -> Run anyway*, on macOS the
-   first time right-click -> *Open*. On Linux first run
-   `sudo apt install libopus0 libportaudio2 libgl1`.
+   page (or with the "Download" link on the server's web app).
+   - Windows: run `Dormick-Windows-x64.exe`. If "Windows protected your PC"
+     appears, click *More info -> Run anyway*.
+   - macOS: open the `.dmg` and drag Dormick to Applications. The app is not
+     signed with a paid certificate: after the first try open *System Settings ->
+     Privacy & Security -> Open Anyway* (older versions: right-click -> *Open*).
+   - Linux: `sudo apt install ./Dormick-Linux-x86_64.deb`, then start Dormick
+     from the menu or with `dormick`.
 2. **Server address** is already filled in with the official server,
    `dormick.hodzicmirza.com`. For your own server type its address instead,
    for example `dormick.example.com` or `localhost:3000`.
@@ -49,16 +52,16 @@ Cloudflare), and a local address or an address with a port means a plain one.
 ```
 +------------------------------------------------------------------------+
 | Connection  Self  Settings  Help                                       |  menu
-| [plug][x] | [mic][headset][leave] | [settings][stats] | [theme][i] (o) |  toolbar
+| [plug][x]|[mic][headset][leave]|[settings][stats][loudness]|[theme][i] |  toolbar
 +-------------------------------+----------------------------------------+
 | Dormick (8 online)            | dormick                        Dormick |
 |  +- General (6/20)            | voice chat           ws://.../ws       |
 |  |   +- (o) Ana        1 ms   |----------------------------------------|
 |  |   +- (o) Lejla      0 ms   | General  voice channel                 |
-|  |   +- (o) Mirza (you) [m]   | Users:      6 / 20                     |
-|  +- Gaming (1/10)             | Password:   no                         |
-|  +- Meeting (0/5)  (lock)     | [Leave channel]                        |
-|  +- Not in a channel (1)      |                                        |
+|  |   +- (o) Mirza (you) [m]   | Users:      6 / 20     Password: no    |
+|  +- Gaming (1/10)             | [Leave channel]                        |
+|  +- Meeting (0/5)  (lock)     | (o) Ana    [######    ] +21 dB    1 ms |
+|  +- Not in a channel (1)      | (o) Lejla  [######    ]  -5 dB    0 ms |
 +-------------------------------+----------------------------------------+
 | [16:44] Selma joined the channel                                       |  log and chat
 | [16:44] Selma: Hi everyone, can you hear me?                           |
@@ -91,12 +94,14 @@ Icons only. Hovering an icon shows a description. A button that is turned on
 | phone with a line | leave the channel |
 | gear | audio settings |
 | chart | voice statistics |
+| sliders | same loudness for everyone, on / off |
 | moon / sun | dark / light red theme |
 | "i" in a circle | about |
 
 On the far right is a light: green while your voice is really going to the
-server ("Transmitting"), otherwise gray ("Voice ready", "Not in a channel",
-"Offline").
+server ("Transmitting"), red while you are muted or deafened, otherwise gray
+("Voice ready", "Not in a channel", "Offline"). Next to it is the level of your
+microphone.
 
 When you deafen, your voice is not sent either, and the server stops sending
 you the audio of others (saves bandwidth).
@@ -113,11 +118,12 @@ you the audio of others (saves bandwidth).
 - The channel you are in is bold, with a red speaker icon. A lock icon means
   the channel has a password; joining opens a password window.
 - `(6/20)` is the number of users and the most allowed.
-- For each user: a light, the name and the **ping** on the right. The ping is
+- For each user: a light, the name and the **ping** on the right, as bars and a
+  number. The ping is
   green under 80 ms, yellow up to 160 ms, and red above that. `- ms` means
   the ping has not been measured yet (the first few seconds after
   connecting).
-- **A green light** means that person is speaking right now. A red light and
+- **A green light and a green name** mean that person is speaking right now. A red light and
   a red crossed-out microphone icon: they muted their microphone. Red
   crossed-out headphones: they are deafened.
 - Hovering a user shows the name, ping and state. Right-clicking yourself
@@ -135,8 +141,12 @@ Below it are details about whatever is selected in the tree:
 | Selected | What you see |
 |---|---|
 | server | address, number of users and channels, protocol version, your name, your ping, your channel |
-| channel | number of users, whether it has a password, who is inside, a **Join channel** or **Leave channel** button |
-| user | ID, channel, ping, microphone, speakers, whether they are speaking now; for yourself also Mute / Deafen buttons |
+| channel | number of users, whether it has a password, a **Join channel** or **Leave channel** button and the list of people |
+| user | ID, channel, ping, microphone, speakers, whether they are speaking now, how much their loudness is changed; for yourself also Mute / Deafen buttons |
+
+In the channel you are in, everyone in the list has a level meter. The number
+next to it (for example `+21 dB` or `-14 dB`) shows how much the app turned that
+person up or down so that everyone sounds the same. Click a person for details.
 
 ### Bottom: log and chat
 
@@ -168,7 +178,8 @@ and the microphone state (`Mic on`, `Mic muted`, `Deafened` or
 | Input device / Output device | choice of microphone and speakers; "System default" follows the system |
 | Voice activation level | microphone level meter and the threshold for sending (default -45 dB) |
 | Microphone gain | 0-4x, for quiet microphones |
-| Output volume | 0-2x, volume of everyone who speaks |
+| Output volume | 0-200%, volume of everyone who speaks |
+| Same loudness for everyone in the channel | turns quiet people up and loud people down (on by default). It changes only what you hear |
 | Restart audio | restart the audio (for example after plugging in headphones) |
 
 How to set the threshold: speak normally and watch the bar. The bar is yellow
@@ -193,7 +204,7 @@ log.
 ## Voice statistics
 
 *Help -> Voice statistics* or the chart icon. It shows the number of packets
-sent, your ping and, for everyone who spoke: ping, received, played, lost and
+sent, your ping and, for everyone who spoke: ping, the loudness change, received, played, lost and
 late packets, the number of underruns and how many packets are waiting in the
 jitter buffer right now. The explanation is in `docs/audio.md`.
 
@@ -215,6 +226,7 @@ output_device=
 vad_threshold=-45
 mic_gain=1
 volume=1
+same_loudness=1
 theme=0
 mic_muted=0
 deafened=0
@@ -231,6 +243,7 @@ deafened=0
 | "This client version is not supported" | the server and the client speak different protocol versions; update both |
 | "Connection lost: ..." | the server is not running, the address is wrong, or there is no internet |
 | Nobody hears me | Are you in a channel? Is the microphone on? Does the "Transmitting" light turn on when you speak? If not, lower the threshold in the settings. |
+| Somebody is still too quiet | The app turns a person up by at most 24 dB. If that is not enough, they should raise their Microphone gain. |
 | I hear nobody | Are you deafened? Is Output volume above 0? Is the right output device selected? |
 | The status bar says "Audio problem" | hover that field; the device is busy or missing, pick another one and click "Restart audio" |
 | macOS: the microphone gives silence | System Settings -> Privacy -> Microphone -> allow Dormick |

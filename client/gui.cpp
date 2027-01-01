@@ -316,7 +316,7 @@ bool App::toolButton(const char* id, const char* icon, const char* tooltip, ImU3
   ImVec2 ts = textSize(f, icon);
   float off = (pressed || held) ? px(1) : 0.0f;
   ImVec2 tp(p.x + (sz - ts.x) * 0.5f + off, p.y + (sz - ts.y) * 0.5f + off);
-  dl->AddText(f, f->FontSize, tp, enabled ? color : pal_.shadow, icon);
+  dl->AddText(f, f->FontSize, tp, enabled ? color : pal_.treeLine, icon);
   if (slashed) {
     ImVec2 a(tp.x, tp.y + px(1)), b(tp.x + ts.x, tp.y + ts.y - px(1));
     dl->AddLine(a, b, under, px(5));

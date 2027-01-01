@@ -91,35 +91,44 @@ Every push to GitHub starts GitHub Actions (`.github/workflows/build.yml`),
 which builds the project on Linux, Windows and macOS, runs the tests and makes
 ready packages:
 
-| Package | Contents |
+| Artifact | Contents |
 |---|---|
-| `dormick-linux-x86_64.tar.gz` | client, server, bot, `channels.txt`, systemd service, web page |
-| `dormick-windows-x64.zip` | client and bot, with the Visual C++ runtime DLLs (no installer needed) |
-| `dormick-macos-arm64.zip` | `dormick.app` and the bot (Apple Silicon) |
+| `client-windows` | `Dormick-Windows-x64.exe`: one file with everything built in, also the Visual C++ runtime |
+| `client-macos` | `Dormick-macOS-arm64.dmg`: `Dormick.app` for Apple Silicon, macOS 11 and newer |
+| `client-linux` | `Dormick-Linux-x86_64.deb`: the app, a menu entry and an icon |
+| `server-linux` | `dormick_server`, the bot, `channels.txt`, the systemd service and the web app |
 
-Each package comes with a `README.txt` with instructions. The Linux package is
-built in an Ubuntu 22.04 container: the program uses the system glibc, and an
-older glibc at build time means it also runs on older systems (Debian 12,
-Ubuntu 22.04 and newer).
+The build checks the packages too: the `.exe` must not need any extra DLLs, the
+`.app` must use only libraries that every Mac has, and the `.deb` is really
+installed. The Linux packages are built in an Ubuntu 22.04 container: the
+programs use the system glibc, and an older glibc at build time means they also
+run on older systems (Debian 12, Ubuntu 22.04 and newer).
+
+The scripts are in `packaging/`. To make a `.deb` from your own build:
+
+```bash
+packaging/make-deb.sh build/dormick 0.7.0 dormick.deb
+```
 
 ### A new version (Release)
 
 Packages from a normal push are in the *Actions* tab, and you must be logged
-in to GitHub to download them. For public downloads, make a tag:
+in to GitHub to download them. For public downloads, change the version in the
+second line of `CMakeLists.txt`, update `.github/release-notes.md` and make a tag:
 
 ```bash
-git tag v0.5.0
-git push origin v0.5.0
+git tag v0.7.0
+git push origin v0.7.0
 ```
 
 When all builds and tests pass, the `release` job creates a GitHub Release
-with those three packages and the text from `.github/release-notes.md`. If any
-test fails, no Release is made.
+with the three `client-*` packages and the text from `.github/release-notes.md`.
+The server is never part of a Release. If any test fails, no Release is made.
 
 Links of the form
 `https://github.com/hodzicmirza/dormick/releases/latest/download/PACKAGE_NAME`
-always point to the newest version, so the README and the server's web page
-use them (the "Download" button just detects the visitor's system).
+always point to the newest version, so the README and the web app use them (the
+"Download" link just detects the visitor's system).
 
 ## Common build errors
 
