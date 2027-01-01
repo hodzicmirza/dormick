@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Dormick
+Comment=Voice chat with channels
+Exec=dormick
+Icon=dormick
+Terminal=false
+Categories=Network;Chat;
+Keywords=voice;chat;voip;
+StartupWMClass=Dormick

@@ -1,5 +1,11 @@
 cmake_minimum_required(VERSION 3.20)
-project(dormick VERSION 0.6.0 LANGUAGES C CXX)
+project(dormick VERSION 0.7.0 LANGUAGES C CXX)
+
+# Windows: put the Visual C++ runtime into the program itself, so dormick.exe is a
+# single file that needs no DLLs and no installer. The policy makes the libraries
+# that CMake downloads follow the same rule.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+set(CMAKE_POLICY_DEFAULT_CMP0091 NEW)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -135,11 +141,19 @@ if(DORMICK_BUILD_CLIENT)
     if(MSVC)
       target_link_options(dormick PRIVATE /ENTRY:mainCRTStartup)
     endif()
+    configure_file(packaging/dormick.rc.in "${CMAKE_CURRENT_BINARY_DIR}/generated/dormick.rc" @ONLY)
+    target_sources(dormick PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated/dormick.rc")
   endif()
   if(APPLE)
     target_compile_definitions(dormick PRIVATE GL_SILENCE_DEPRECATION)
+    set(_icns "${CMAKE_CURRENT_SOURCE_DIR}/client/assets/icon.icns")
+    target_sources(dormick PRIVATE "${_icns}")
+    set_source_files_properties("${_icns}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
     set_target_properties(dormick PROPERTIES MACOSX_BUNDLE ON
       MACOSX_BUNDLE_BUNDLE_NAME "Dormick"
+      MACOSX_BUNDLE_ICON_FILE icon.icns
+      MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
+      MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
       MACOSX_BUNDLE_GUI_IDENTIFIER "ba.dormick.client"
       MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Info.plist.in")
   endif()

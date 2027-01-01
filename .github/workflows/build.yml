@@ -1,8 +1,9 @@
 name: Build and test
 
 # Every push: build, tests and ready packages (Artifacts).
-# Pushing a v* tag (e.g. v0.4.0): the same, plus a GitHub Release with the packages,
-# which anyone can download without logging in to GitHub.
+# Pushing a v* tag (e.g. v0.7.0): the same, plus a GitHub Release with the desktop
+# app for Windows, macOS and Linux, which anyone can download without logging in.
+# The server is not part of the Release; it is only an artifact of this run.
 on:
   push:
     branches: ['**']
@@ -25,7 +26,7 @@ jobs:
           DEBIAN_FRONTEND: noninteractive
         run: |
           apt-get update
-          apt-get install -y build-essential cmake ninja-build pkg-config git ca-certificates \
+          apt-get install -y build-essential cmake ninja-build pkg-config git ca-certificates nodejs \
             libssl-dev libopus-dev portaudio19-dev \
             libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl-dev
       - uses: actions/checkout@v5
@@ -35,20 +36,30 @@ jobs:
         run: cmake --build build
       - name: Test
         run: ctest --test-dir build --output-on-failure
-      - name: Package
+      - name: Package the app
         run: |
-          P=dormick-linux-x86_64
+          VERSION=$(sed -n 's/^project(dormick VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          packaging/make-deb.sh build/dormick "$VERSION" Dormick-Linux-x86_64.deb
+          # The package must really install, and the app must find all its libraries.
+          apt-get install -y ./Dormick-Linux-x86_64.deb
+          ! ldd /usr/bin/dormick | grep "not found"
+      - name: Package the server
+        run: |
+          P=dormick-server-linux-x86_64
           mkdir -p pkg/$P/web
-          cp build/dormick build/dormick_server build/dormick_bot pkg/$P/
-          strip pkg/$P/dormick pkg/$P/dormick_server pkg/$P/dormick_bot
+          cp build/dormick_server build/dormick_bot pkg/$P/
+          strip pkg/$P/dormick_server pkg/$P/dormick_bot
           cp deploy/channels.txt deploy/dormick.service deploy/cloudflared-config.yml pkg/$P/
           cp web/index.html pkg/$P/web/
-          cp .github/release/README.txt pkg/$P/
           tar -C pkg -czf $P.tar.gz $P
       - uses: actions/upload-artifact@v5
         with:
-          name: dormick-linux
-          path: dormick-linux-x86_64.tar.gz
+          name: client-linux
+          path: Dormick-Linux-x86_64.deb
+      - uses: actions/upload-artifact@v5
+        with:
+          name: server-linux
+          path: dormick-server-linux-x86_64.tar.gz
 
   linux-sanitizers:
     runs-on: ubuntu-24.04
@@ -79,18 +90,16 @@ jobs:
       - name: Package
         shell: pwsh
         run: |
-          $p = "dormick-windows-x64"
-          New-Item -ItemType Directory -Force -Path "pkg/$p" | Out-Null
-          Copy-Item build/Release/dormick.exe, build/Release/dormick_bot.exe, .github/release/README.txt "pkg/$p/"
-          # The Visual C++ runtime ships with the program, so no separate installer is needed.
-          foreach ($dll in "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll") {
-            Copy-Item "C:/Windows/System32/$dll" "pkg/$p/"
-          }
-          Compress-Archive -Path "pkg/$p" -DestinationPath "$p.zip"
+          Copy-Item build/Release/dormick.exe Dormick-Windows-x64.exe
+          # One file must be enough: no Visual C++ runtime or other DLLs next to it.
+          $dumpbin = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -find "**/Hostx64/x64/dumpbin.exe" | Select-Object -First 1
+          $dlls = & $dumpbin /nologo /dependents Dormick-Windows-x64.exe
+          $dlls
+          if ($dlls -match "vcruntime|msvcp|api-ms-win-crt|opus|portaudio|glfw") { throw "The exe still needs extra DLLs" }
       - uses: actions/upload-artifact@v5
         with:
-          name: dormick-windows
-          path: dormick-windows-x64.zip
+          name: client-windows
+          path: Dormick-Windows-x64.exe
 
   macos:
     runs-on: macos-latest
@@ -99,22 +108,30 @@ jobs:
       - name: Tools
         run: brew install ninja
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+        # Everything is built in, for macOS 11 and newer, so the app works on other Macs too.
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 -DDORMICK_FORCE_FETCH=ON
       - name: Build
         run: cmake --build build
       - name: Test
         run: ctest --test-dir build --output-on-failure
       - name: Package
         run: |
-          P=dormick-macos-arm64
-          mkdir -p pkg/$P
-          cp -R build/dormick.app pkg/$P/
-          cp build/dormick_bot .github/release/README.txt pkg/$P/
-          cd pkg && zip -ry ../$P.zip $P
+          otool -L build/dormick.app/Contents/MacOS/dormick
+          if otool -L build/dormick.app/Contents/MacOS/dormick | tail -n +2 | grep -vE "^[[:space:]]+(/usr/lib|/System)/"; then
+            echo "The app needs a library that other Macs do not have"; exit 1
+          fi
+          packaging/make-dmg.sh build/dormick.app Dormick-macOS-arm64.dmg
+          # Open the image the way a user would, and check what is inside.
+          hdiutil attach Dormick-macOS-arm64.dmg -mountpoint mnt -nobrowse
+          ls -la mnt
+          codesign --verify --deep --strict mnt/Dormick.app
+          plutil -p mnt/Dormick.app/Contents/Info.plist
+          test -f mnt/Dormick.app/Contents/Resources/icon.icns
+          hdiutil detach mnt
       - uses: actions/upload-artifact@v5
         with:
-          name: dormick-macos
-          path: dormick-macos-arm64.zip
+          name: client-macos
+          path: Dormick-macOS-arm64.dmg
 
   release:
     # Only for a v* tag, and only if all builds and tests passed.
@@ -128,6 +145,7 @@ jobs:
       - uses: actions/download-artifact@v5
         with:
           path: dist
+          pattern: client-*
           merge-multiple: true
       - name: GitHub Release
         env:
@@ -135,6 +153,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           ls -la dist
+          test "$(ls dist | wc -l)" -eq 3   # exactly the three apps, never the server
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber
           else
