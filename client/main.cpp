@@ -18,6 +18,7 @@ extern const unsigned char dormick_font_bold_data[];
 extern const std::size_t dormick_font_bold_size;
 extern const unsigned char dormick_font_icons_data[];
 extern const std::size_t dormick_font_icons_size;
+extern const unsigned char dormick_icon_data[];  // 48x48 RGBA (see tools/make_icon.py)
 
 static void glfwError(int code, const char* text) { std::fprintf(stderr, "GLFW error %d: %s\n", code, text); }
 
@@ -66,6 +67,10 @@ int main(int, char**) {
     glfwTerminate();
     return 1;
   }
+#if !defined(__APPLE__)  // on macOS the icon comes from the .app
+  GLFWimage icon{48, 48, const_cast<unsigned char*>(dormick_icon_data)};
+  glfwSetWindowIcon(window, 1, &icon);
+#endif
   glfwMakeContextCurrent(window);
   glfwSwapInterval(1);
   glfwSetWindowSizeLimits(window, 760, 480, GLFW_DONT_CARE, GLFW_DONT_CARE);
@@ -99,9 +104,21 @@ int main(int, char**) {
   dormick::App app;
   app.init(fonts);
 
+  double lastInput = glfwGetTime();
   while (!glfwWindowShouldClose(window) && !app.wantsQuit()) {
-    // Wait for events, but at most 1/30 s: the "who is speaking" lights must refresh.
-    glfwWaitEventsTimeout(1.0 / 30.0);
+    // Drawing costs processor time, so we draw only as often as needed:
+    //   30 times per second while somebody speaks or the mouse/keyboard is used,
+    //   6 times per second when nothing is happening (new chat still appears),
+    //   not at all while the window is minimized.
+    bool minimized = glfwGetWindowAttrib(window, GLFW_ICONIFIED) != 0;
+    double before = glfwGetTime();
+    double wait = minimized ? 0.5 : (app.animating() || before - lastInput < 1.0) ? 1.0 / 30.0 : 1.0 / 6.0;
+    glfwWaitEventsTimeout(wait);
+    if (glfwGetTime() - before < wait * 0.9) lastInput = glfwGetTime();  // woken up early: an event came
+    if (minimized) {
+      app.tick();
+      continue;
+    }
 
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplGlfw_NewFrame();

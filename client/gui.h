@@ -28,6 +28,8 @@ struct Fonts {
 // a light one (hi) and a dark one (shadow).
 struct Palette {
   ImU32 face, faceDark;        // window and bar background
+  ImU32 faceTop;               // top of the toolbar gradient
+  ImU32 mine;                  // row of the channel I am in
   ImU32 well, wellAlt;         // white panels (tree, log) and the info panel
   ImU32 hi, shadow, border;    // borders for the 3D effect
   ImU32 text, dim, treeLine;
@@ -48,6 +50,11 @@ class App {
   void frame();                   // draw one frame
   void shutdown();                // save the settings, stop the audio and the network
 
+  // Work that must go on even when the window is minimized and nothing is drawn.
+  void tick() { core_.tick(); }
+  // Is something moving (a voice, a meter)? If not, the window is drawn less often.
+  bool animating() const;
+
   bool wantsQuit() const { return quit_; }
   void applyTheme();
 
@@ -60,8 +67,9 @@ class App {
   void drawToolbar(const Snapshot& s);
   void drawTree(const Snapshot& s);
   void drawTreeRow(int level, bool last, const char* icon, ImU32 iconCol, const std::string& text,
-                   const char* extra, bool bold, bool selected, int pingMs, uint8_t flags, bool* clicked,
-                   bool* doubleClicked);
+                   const char* extra, bool bold, bool selected, int pingMs, uint8_t flags, bool talking,
+                   bool* clicked, bool* doubleClicked);
+  void drawPerson(const Snapshot& s, const proto::UserInfo& u, bool sameChannel, float width);
   void drawInfo(const Snapshot& s);
   void drawLog(const Snapshot& s);
   void drawStatusBar(const Snapshot& s);
@@ -79,10 +87,16 @@ class App {
   bool toolButton(const char* id, const char* icon, const char* tooltip, ImU32 color, bool pressed = false,
                   bool slashed = false, bool enabled = true);
   void toolSeparator();
+  void drawPing(ImDrawList* dl, float right, float centerY, int ms, ImU32 textColor = 0) const;
+  void drawMeter(ImDrawList* dl, ImVec2 a, ImVec2 b, float db) const;
+  void heading(const char* icon, const std::string& title, const char* kind);
+  bool accentButton(const char* text, ImVec2 size = ImVec2(0, 0));
   void infoRow(const char* label, const char* value, ImU32 color = 0);
   ImU32 pingColor(int ms) const;
   int pingOf(const Snapshot& s, uint16_t id) const;
   bool isTalking(const Snapshot& s, uint16_t id) const;
+  float levelOf(const Snapshot& s, uint16_t id) const;
+  std::string gainText(uint16_t id) const;
   std::string channelName(const Snapshot& s, int id) const;
   const proto::ChannelInfo* findChannel(const Snapshot& s, int id) const;
   const proto::UserInfo* findUser(const Snapshot& s, uint16_t id, int* channelOut = nullptr) const;
@@ -93,6 +107,7 @@ class App {
   void toggleMute();
   void toggleDeafen();
   void setTheme(int theme);
+  void setLeveling(bool on);
   void updateFlags();
   void restartAudio();
   int deviceIndexByName(const std::vector<AudioEngine::Device>& list, const std::string& name) const;
@@ -121,6 +136,7 @@ class App {
   bool scrollChat_ = false;
 
   std::vector<uint16_t> talking_;
+  std::vector<VoiceMixer::SpeakerStats> voices_;  // levels of everyone who has spoken
   ConnState prevState_ = ConnState::Disconnected;
   bool showConnect_ = true;
   bool showSettings_ = false;

@@ -688,7 +688,8 @@ TEST(full_audio_path_through_server) {
   mixer.mix(out.data(), out.size());
   float level = levelDb(out.data() + 960 * 2, 960 * 15);
   std::cout << "  level at Bojan: " << level << " dB" << std::endl;
-  CHECK(level > -15.0f);
+  // The tone is sent at about -9 dB; the listener's mixer brings every voice to one level.
+  CHECK(std::fabs(level - VoiceLeveler::kTargetDb) < 3.0f);
   auto talking = mixer.talking();
   REQUIRE(talking.size() == 1);
   CHECK_EQ(talking[0], a.core.snapshot().myId);

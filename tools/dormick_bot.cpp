@@ -33,6 +33,7 @@ void usage() {
                "  --channel N       join channel N\n"
                "  --password P      channel password\n"
                "  --tone            send a tone (2 s tone, 2 s silence)\n"
+               "  --level DB        how loud the tone is, e.g. -30 (default -10)\n"
                "  --message TEXT    send a chat message after joining\n"
                "  --duration S      run for S seconds, then quit (default: until Ctrl+C)\n";
 }
@@ -42,6 +43,7 @@ int main(int argc, char** argv) {
   std::string server = "localhost:3000", name = "Bot", password, message;
   int channel = 0, duration = 0;
   bool tone = false;
+  float toneAmp = 0.3f;
 
   for (int i = 1; i < argc; i++) {
     std::string a = argv[i];
@@ -51,6 +53,7 @@ int main(int argc, char** argv) {
     else if (a == "--channel") channel = std::atoi(next().c_str());
     else if (a == "--password") password = next();
     else if (a == "--tone") tone = true;
+    else if (a == "--level") toneAmp = std::pow(10.0f, std::strtof(next().c_str(), nullptr) / 20.0f);
     else if (a == "--message") message = next();
     else if (a == "--duration") duration = std::atoi(next().c_str());
     else { usage(); return a == "--help" ? 0 : 2; }
@@ -122,7 +125,7 @@ int main(int argc, char** argv) {
       if ((frameNo / 100) % 2 == 0) {
         for (int i = 0; i < proto::kFrameSamples; i++) {
           double t = double(frameNo * proto::kFrameSamples + i) / proto::kSampleRate;
-          pcm[i] = 0.3f * static_cast<float>(std::sin(2 * 3.14159265358979 * 440.0 * t));
+          pcm[i] = toneAmp * static_cast<float>(std::sin(2 * 3.14159265358979 * 440.0 * t));
         }
         std::string pkt;
         if (enc.encode(pcm.data(), pkt) && core.sendAudio(seq, pkt)) seq++;

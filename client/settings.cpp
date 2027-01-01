@@ -79,6 +79,7 @@ bool Settings::load() {
   if (kv.count("vad_threshold")) vadThresholdDb = toFloat(kv["vad_threshold"], vadThresholdDb);
   if (kv.count("mic_gain")) inputGain = toFloat(kv["mic_gain"], inputGain);
   if (kv.count("volume")) outputVolume = toFloat(kv["volume"], outputVolume);
+  if (kv.count("same_loudness")) leveling = kv["same_loudness"] != "0";
   if (kv.count("theme")) theme = kv["theme"] == "1" ? 1 : 0;
   if (kv.count("mic_muted")) micMuted = kv["mic_muted"] == "1";
   if (kv.count("deafened")) deafened = kv["deafened"] == "1";
@@ -97,6 +98,7 @@ bool Settings::save() const {
   f << "vad_threshold=" << vadThresholdDb << "\n";
   f << "mic_gain=" << inputGain << "\n";
   f << "volume=" << outputVolume << "\n";
+  f << "same_loudness=" << (leveling ? 1 : 0) << "\n";
   f << "theme=" << theme << "\n";
   f << "mic_muted=" << (micMuted ? 1 : 0) << "\n";
   f << "deafened=" << (deafened ? 1 : 0) << "\n";

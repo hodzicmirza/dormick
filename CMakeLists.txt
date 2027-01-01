@@ -96,12 +96,13 @@ endif()
 if(DORMICK_BUILD_CLIENT)
   dormick_fetch_client_gui_deps()   # PortAudio, GLFW, Dear ImGui
 
-  # Fonts are embedded in the program as byte arrays, so the letters
-  # č ć š đ ž and the icons work on every operating system.
+  # Fonts and the window icon are embedded in the program as byte arrays, so the
+  # letters č ć š đ ž and the icons work on every operating system.
   set(_fonts
     "DejaVuSans.ttf|dormick_font_regular"
     "DejaVuSans-Bold.ttf|dormick_font_bold"
-    "fa-solid-subset.ttf|dormick_font_icons")
+    "fa-solid-subset.ttf|dormick_font_icons"
+    "icon48.rgba|dormick_icon")
   set(_font_cpps "")
   foreach(_entry IN LISTS _fonts)
     string(REPLACE "|" ";" _parts "${_entry}")
@@ -126,6 +127,7 @@ if(DORMICK_BUILD_CLIENT)
     ${_font_cpps}
   )
   target_link_libraries(dormick PRIVATE dormick_client_core dormick_portaudio imgui_glfw)
+  target_compile_definitions(dormick PRIVATE DORMICK_VERSION="${PROJECT_VERSION}")
 
   if(WIN32)
     # No black console window. We use a plain main(), so we tell MSVC where to start.

@@ -17,6 +17,7 @@ struct Settings {
   float vadThresholdDb = -45.0f;
   float inputGain = 1.0f;
   float outputVolume = 1.0f;
+  bool leveling = true;       // same loudness for everyone in the channel
   int theme = 0;              // 0 = light, 1 = dark
   bool micMuted = false;
   bool deafened = false;
