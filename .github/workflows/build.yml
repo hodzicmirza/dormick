@@ -1,7 +1,7 @@
 name: Build and test
 
 # Every push: build, tests and ready packages (Artifacts).
-# Pushing a v* tag (e.g. v0.7.0): the same, plus a GitHub Release with the desktop
+# Pushing a v* tag (e.g. v0.8.0): the same, plus a GitHub Release with the desktop
 # app for Windows, macOS and Linux, which anyone can download without logging in.
 # The server is not part of the Release; it is only an artifact of this run.
 on:

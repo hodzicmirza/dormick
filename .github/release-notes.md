@@ -1,17 +1,21 @@
-## What's new in 0.7
+## What's new in 0.8
 
+- **A modern look.** Clean cards with rounded corners, a new font and more
+  space, in the same light red colors (and a dark theme). Everyone has a circle
+  with their first letter, and a green ring while they speak.
 - **Same loudness for everyone.** People have different microphones, so some
   were barely heard and others were far too loud. Now the app turns each person
   up or down by itself, and everyone in a channel sounds equally loud. It is on
   by default; you can switch it on the toolbar or in *Settings*.
-- **Nicer interface.** Everyone in your channel has a level meter, ping is shown
-  as bars, speakers stand out, names in the chat have colors, and the app has an
-  icon.
+- **See who is how loud.** Everyone in your channel has a level meter, and ping
+  is shown as bars.
 - **Uses less processor time.** The window is drawn only as often as needed, and
   not at all while it is minimized.
 - **Easier to install:** one `.exe` for Windows, a `.dmg` for macOS and a `.deb`
   for Linux.
-- The web app got the same changes, and a dark theme.
+- The web app got the same changes and works better on phones.
+
+(0.7 was never released; its changes are part of this version.)
 
 ## Download
 
