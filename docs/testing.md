@@ -19,7 +19,7 @@ in GitHub Actions. The test framework is small and written in the project
 (`tests/check.h`): `TEST(name)`, `CHECK(cond)`, `CHECK_EQ(a, b)`,
 `REQUIRE(cond)`.
 
-## What is tested (81 tests)
+## What is tested (85 tests)
 
 ### `test_protocol`: the protocol (13)
 
@@ -64,12 +64,13 @@ silence without fake losses, skipping a large gap.
 - Turning a server address into a URL (`dormick.example.com` ->
   `wss://.../ws` and so on).
 
-### `test_web.js`: the web app (4)
+### `test_web.js`: the web app (8)
 
-Runs with Node.js, if it is installed. It cuts the protocol and the leveler out of
+Runs with Node.js, if it is installed. It cuts the protocol, the leveler and the double-click out of
 `web/index.html` and checks a message from `protocol.md`, that five people end
 up equally loud **and at the same level as in the desktop app**, noise in
-pauses, and a sudden shout.
+pauses, and a sudden shout. Double-clicks: 80 to 450 ms between the clicks must
+work, two slow clicks, two different channels and a third click must not.
 
 ### `test_config`: server configuration (3)
 

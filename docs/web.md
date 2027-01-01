@@ -6,7 +6,7 @@ is nothing to install, and people in the browser and in the desktop app are in
 the same channels and hear each other.
 
 It looks like the desktop app: a toolbar (disconnect, mute, deafen, leave
-channel, settings, same loudness, theme), a tree of channels and users with
+channel, settings, theme), a tree of channels and users with
 everyone's ping, an info panel with a level meter for everyone in the channel,
 the chat log and a status bar. F9 mutes the microphone, F10 deafens.
 Double-click a channel to join it (on a phone: tap it, then **Join channel**).
@@ -36,6 +36,7 @@ builds it into the server (`cmake/EmbedFile.cmake`), so the server serves it on
 | `Resampler` | the sound card may run at 44.1 kHz; the protocol is always 48 kHz |
 | Voice activity | the same idea as the desktop app: frames quieter than the level in *Settings* are not sent, with 400 ms of "hang time" |
 | `VoiceLeveler` | makes everyone equally loud, the same as `client/voice_leveler.cpp`; see [audio.md](audio.md#9-same-loudness-for-everyone) |
+| `DoubleClick` | recognizes a double-click on a channel; the browser's own `dblclick` gets lost when the list is drawn again after the first click |
 | WebCodecs `AudioEncoder` / `AudioDecoder` | Opus, 20 ms frames, 32 kbit/s, one decoder per speaker |
 
 The browser's own echo cancellation, noise suppression and automatic gain are

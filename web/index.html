@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dormick</title>
+<!-- The icon in the browser tab: a white microphone on red. -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23d6454f'/%3E%3Crect x='12' y='5' width='8' height='14' rx='4' fill='%23fff'/%3E%3Cpath d='M8 15a8 8 0 0 0 16 0M16 23v4M12 27h8' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
   /* The same colors as the desktop app (client/gui.cpp). */
   :root {
@@ -261,7 +263,6 @@
     <button class="tool" id="tLeave" title="Leave channel"></button>
     <span class="sep"></span>
     <button class="tool" id="tSettings" title="Voice &amp; audio settings"></button>
-    <button class="tool" id="tLevel"></button>
     <span class="sep"></span>
     <button class="tool" id="tTheme"></button>
     <span class="spacer"></span>
@@ -503,8 +504,7 @@ const ICONS = {
   head: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="7" rx="1"/><rect x="17" y="14" width="4" height="7" rx="1"/>',
   headOff: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="7" rx="1"/><rect x="17" y="14" width="4" height="7" rx="1"/><path d="M3 3l18 18"/>',
   leave: '<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/>',
-  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
-  sliders: '<path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="8" cy="17" r="2" fill="currentColor"/>',
+  gear: '<path d="M10.0 4.7L10.3 1.9L13.7 1.9L14.0 4.7L15.7 5.4L17.9 3.7L20.3 6.1L18.6 8.3L19.3 10.0L22.1 10.3L22.1 13.7L19.3 14.0L18.6 15.7L20.3 17.9L17.9 20.3L15.7 18.6L14.0 19.3L13.7 22.1L10.3 22.1L10.0 19.3L8.3 18.6L6.1 20.3L3.7 17.9L5.4 15.7L4.7 14.0L1.9 13.7L1.9 10.3L4.7 10.0L5.4 8.3L3.7 6.1L6.1 3.7L8.3 5.4z"/><circle cx="12" cy="12" r="3"/>',
   moon: '<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',
   server: '<rect x="4" y="4" width="16" height="7" rx="1"/><rect x="4" y="13" width="16" height="7" rx="1"/><path d="M8 7.5h.01M8 16.5h.01"/>',
@@ -741,13 +741,12 @@ function handle(m) {
     }
     case T.Pings:
       app.pings = new Map(m.entries.map((e) => [e.id, e.ms]));
-      renderTree();
-      if (app.sel.kind !== "channel") {
-        renderInfo();
-      } else {
-        // Only the numbers: a new Join/Leave button could swallow a click that has just started.
-        document.querySelectorAll("#infoBody [data-ping]").forEach((e) => e.replaceWith(pingEl(pingOf(Number(e.dataset.ping)), e.dataset.ping)));
-      }
+      // Change only the numbers. Drawing the lists again could swallow a click that has just started.
+      document.querySelectorAll("[data-ping]").forEach((e) => {
+        const id = Number(e.dataset.ping);
+        e.replaceWith(pingEl(pingOf(id), id));
+      });
+      if (app.sel.kind !== "channel") renderInfo();
       break;
   }
 }
@@ -1152,6 +1151,22 @@ function sendChat(e) {
   input.value = "";
 }
 
+// -------------------------------------------------------------- doubleclick --
+// Recognizes a double-click. The browser's own "dblclick" does not work here: the
+// first click selects the channel and draws the list again, so the second click lands
+// on a new element, and Firefox then does not send "dblclick" at all.
+class DoubleClick {
+  constructor() { this.what = null; this.when = 0; }
+
+  // Call for every click. Returns true if it is the second quick click on the same thing.
+  hit(what, now) {
+    const double = what === this.what && now - this.when <= 500;
+    this.what = double ? null : what;   // after a double-click start from the beginning
+    this.when = now;
+    return double;
+  }
+}
+
 // ---------------------------------------------------------------- rendering --
 function showPage(which) {
   $("connectPage").classList.toggle("hidden", which !== "connect");
@@ -1173,12 +1188,14 @@ function userRow(u) {
   const row = el("div", "row user" + (me ? " mine" : "") + (sel ? " sel" : "") + (voice.isTalking(u.id) ? " talking" : ""));
   row.append(avatarEl(u), el("span", "name", u.name + (me ? " (you)" : "")));
   row.insertAdjacentHTML("beforeend", stateIcons(u));
-  row.append(el("span", "grow"), pingEl(pingOf(u.id)));
-  row.title = u.name + " - ping " + pingText(pingOf(u.id)) + (u.flags & FLAG_MUTED ? ", microphone muted" : "") +
+  row.append(el("span", "grow"), pingEl(pingOf(u.id), u.id));
+  row.title = u.name + (u.flags & FLAG_MUTED ? ", microphone muted" : "") +
     (u.flags & FLAG_DEAF ? ", deafened" : "");
   row.onclick = () => { app.sel = { kind: "user", id: u.id }; render(); };
   return row;
 }
+
+const channelClick = new DoubleClick();
 
 function renderTree() {
   const tree = $("tree");
@@ -1192,8 +1209,11 @@ function renderTree() {
     const row = treeRow(c.hasPassword ? "lock" : "speaker", c.name, c.users.length + " / " + c.maxUsers, mine,
       app.sel.kind === "channel" && app.sel.id === c.id);
     row.title = mine ? "You are in this channel" : "Double-click to join";
-    row.onclick = () => { app.sel = { kind: "channel", id: c.id }; render(); };
-    row.ondblclick = () => requestJoin(c.id);
+    row.onclick = () => {
+      app.sel = { kind: "channel", id: c.id };
+      render();
+      if (channelClick.hit(c.id, performance.now())) requestJoin(c.id);
+    };
     tree.appendChild(row);
     for (const u of c.users) tree.appendChild(userRow(u));
   }
@@ -1247,7 +1267,7 @@ function renderInfo() {
     head.append(title, b);
     body.appendChild(head);
     const people = el("div", "people");
-    if (!c.users.length) people.appendChild(el("div", "dim", "Nobody is here yet."));
+    if (!c.users.length) body.appendChild(el("div", "dim", "Nobody is here yet."));
     for (const u of c.users) people.appendChild(personRow(u, inside));
     body.appendChild(people);
   } else if (app.sel.kind === "user") {
@@ -1314,8 +1334,6 @@ function render() {
   setTool("tDeafen", app.deafened ? "headOff" : "head", app.deafened);
   setTool("tLeave", "leave");
   setTool("tSettings", "gear");
-  setTool("tLevel", "sliders", settings.leveling);
-  $("tLevel").title = "Same loudness for everyone: " + (settings.leveling ? "on" : "off");
   $("tLeave").disabled = app.channel === 0;
   renderTree();
   renderInfo();
@@ -1451,7 +1469,6 @@ $("tMute").onclick = toggleMute;
 $("tDeafen").onclick = toggleDeafen;
 $("tLeave").onclick = leaveChannel;
 $("tSettings").onclick = openSettings;
-$("tLevel").onclick = () => setLeveling(!settings.leveling);
 $("sLeveling").onchange = (e) => setLeveling(e.target.checked);
 $("tTheme").onclick = () => {
   settings.theme = settings.theme === "dark" ? "light" : "dark";

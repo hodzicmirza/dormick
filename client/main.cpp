@@ -78,6 +78,7 @@ int main(int, char**) {
   IMGUI_CHECKVERSION();
   ImGui::CreateContext();
   ImGuiIO& io = ImGui::GetIO();
+  io.MouseDoubleClickTime = 0.5f;  // like Windows and most desktops; ImGui's own 0.3 s is too fast for many people
   io.IniFilename = nullptr;  // we do not save the window layout, settings are in settings.txt
 
   // On screens with a higher pixel density (Windows/Linux) make the font larger.

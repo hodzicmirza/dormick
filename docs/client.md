@@ -52,7 +52,7 @@ Cloudflare), and a local address or an address with a port means a plain one.
 ```
 +------------------------------------------------------------------------+
 | Connection  Self  Settings  Help                                       |  menu
-| [plug][x]|[mic][headset][leave]|[settings][stats][loudness]|[theme][i] |  toolbar
+| [plug][x] | [mic][headset][leave] | [settings][stats] | [theme][i]     |  toolbar
 +-------------------------------+----------------------------------------+
 | Dormick (8 online)            | dormick                        Dormick |
 |  +- General (6/20)            | voice chat           ws://.../ws       |
@@ -94,8 +94,7 @@ Icons only. Hovering an icon shows a description. A button that is turned on
 | phone with a line | leave the channel |
 | gear | audio settings |
 | chart | voice statistics |
-| sliders | same loudness for everyone, on / off |
-| moon / sun | dark / light red theme |
+| moon | dark theme on / off |
 | "i" in a circle | about |
 
 On the far right is a light: green while your voice is really going to the
@@ -113,7 +112,7 @@ you the audio of others (saves bandwidth).
   users who are in no channel (they hear nobody and nobody hears them).
 - **One click** selects an item (light red background), and details show on the
   right.
-- **Double-click a channel** = join it. Right-click gives a menu (Join
+- **Double-click a channel** = join it (two clicks within half a second). Right-click gives a menu (Join
   channel / Leave channel).
 - The channel you are in is bold, with a red speaker icon. A lock icon means
   the channel has a password; joining opens a password window.

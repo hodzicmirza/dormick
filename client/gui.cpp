@@ -653,16 +653,10 @@ void App::drawToolbar(const Snapshot& s) {
   }
   ImGui::SameLine();
   if (toolButton("##stats", ICON_CHART, "Voice statistics", pal_.text, showStats_)) showStats_ = !showStats_;
-  ImGui::SameLine();
-  bool level = settings_.leveling;
-  if (toolButton("##level", ICON_SLIDERS,
-                 level ? "Same loudness for everyone: on" : "Same loudness for everyone: off",
-                 level ? pal_.accent : pal_.text, level)) {
-    setLeveling(!level);
-  }
   toolSeparator();
   bool dark = settings_.theme == 1;
-  if (toolButton("##theme", dark ? ICON_SUN : ICON_MOON, dark ? "Light red theme" : "Dark theme", pal_.text)) {
+  // Always a moon, colored while the dark theme is on. (A sun looks too much like the gear next to it.)
+  if (toolButton("##theme", ICON_MOON, dark ? "Light red theme" : "Dark theme", dark ? pal_.accent : pal_.text, dark)) {
     setTheme(dark ? 0 : 1);
   }
   ImGui::SameLine();
@@ -1361,7 +1355,7 @@ void App::drawSettingsWindow() {
       if (ImGui::Button("Restart audio")) restartAudio();
       ImGui::EndTabItem();
     }
-    if (ImGui::BeginTabItem(ICON_SUN "  Appearance")) {
+    if (ImGui::BeginTabItem(ICON_MOON "  Appearance")) {
       ImGui::Dummy(ImVec2(0, px(4)));
       label(pal_.text, "Theme:");
       int theme = settings_.theme == 1 ? 1 : 0;

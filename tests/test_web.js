@@ -1,7 +1,7 @@
 // Tests for the web app (web/index.html). Run: node tests/test_web.js
 //
 // The page is one file, so we cut out the parts that do not need a browser
-// (the protocol and the voice leveler) and run them here.
+// (the protocol, the voice leveler and double-clicks) and run them here.
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -20,7 +20,7 @@ function section(name) {
 }
 
 const web = vm.runInNewContext(
-  section("protocol") + section("leveler") + "\n({ Writer, decode, T, VoiceLeveler })",
+  section("protocol") + section("leveler") + section("doubleclick") + "\n({ Writer, decode, T, VoiceLeveler, DoubleClick })",
   { TextEncoder, TextDecoder, Uint8Array, Float32Array, Math });
 
 let failed = 0;
@@ -77,6 +77,33 @@ test("sudden_shout_stays_in_range", () => {
   const pcm = speech(0, 220, 1);
   lev.process(pcm);
   check(pcm.every((v) => Math.abs(v) <= 1), "over full scale");
+});
+
+test("double_click_works_at_normal_speed", () => {
+  for (const gap of [80, 250, 450]) {
+    const d = new web.DoubleClick();
+    check(d.hit("channel 1", 1000) === false, "one click is not a double-click");
+    check(d.hit("channel 1", 1000 + gap) === true, gap + " ms between clicks was not recognized");
+  }
+});
+
+test("two_slow_clicks_are_not_a_double_click", () => {
+  const d = new web.DoubleClick();
+  d.hit("channel 1", 1000);
+  check(d.hit("channel 1", 1800) === false, "800 ms is too slow");
+});
+
+test("clicks_on_two_channels_are_not_a_double_click", () => {
+  const d = new web.DoubleClick();
+  d.hit("channel 1", 1000);
+  check(d.hit("channel 2", 1100) === false, "different channels");
+});
+
+test("third_click_does_not_join_again", () => {
+  const d = new web.DoubleClick();
+  d.hit("channel 1", 1000);
+  d.hit("channel 1", 1100);
+  check(d.hit("channel 1", 1200) === false, "a triple click counted as two double-clicks");
 });
 
 console.log(failed ? failed + " failed" : "all passed");
