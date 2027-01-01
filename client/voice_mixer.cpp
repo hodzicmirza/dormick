@@ -24,6 +24,7 @@ void VoiceMixer::push(uint16_t sender, uint16_t seq, std::string opus) {
 void VoiceMixer::mix(float* out, std::size_t frames) {
   std::memset(out, 0, sizeof(float) * frames);
   auto now = std::chrono::steady_clock::now();
+  bool leveling = leveling_.load();
 
   std::lock_guard<std::mutex> lock(mtx_);
   for (auto& kv : speakers_) {
@@ -44,8 +45,11 @@ void VoiceMixer::mix(float* out, std::size_t frames) {
         } else if (r == JitterBuffer::Result::Lost) {
           std::memset(sp.pcm, 0, sizeof(sp.pcm));
         } else {
+          sp.outDb = -90.0f;
           break;  // Empty: this speaker is silent right now
         }
+        if (leveling) sp.leveler.process(sp.pcm, proto::kFrameSamples);
+        sp.outDb = levelDb(sp.pcm, proto::kFrameSamples);
         sp.pcmPos = 0;
       }
       std::size_t n = std::min(frames - written, proto::kFrameSamples - sp.pcmPos);
@@ -92,8 +96,10 @@ std::vector<uint16_t> VoiceMixer::talking() const {
 std::vector<VoiceMixer::SpeakerStats> VoiceMixer::stats() const {
   std::vector<SpeakerStats> out;
   std::lock_guard<std::mutex> lock(mtx_);
+  bool leveling = leveling_.load();
   for (const auto& kv : speakers_) {
-    out.push_back({kv.first, kv.second->jitter.stats(), kv.second->jitter.size()});
+    const Speaker& sp = *kv.second;
+    out.push_back({kv.first, sp.jitter.stats(), sp.jitter.size(), leveling ? sp.leveler.gainDb() : 0.0f, sp.outDb});
   }
   return out;
 }

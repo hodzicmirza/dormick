@@ -424,7 +424,7 @@ const app = {
 };
 
 const settings = {
-  name: "", vad: -45, gain: 1, volume: 1, device: "",
+  name: "", vad: -45, gain: 1, volume: 1, device: "", leveling: true, theme: "light",
   load() {
     try {
       const s = JSON.parse(localStorage.getItem("dormick") || "{}");
@@ -433,11 +433,13 @@ const settings = {
       if (Number.isFinite(s.gain)) this.gain = Math.max(0, Math.min(4, s.gain));
       if (Number.isFinite(s.volume)) this.volume = Math.max(0, Math.min(2, s.volume));
       if (typeof s.device === "string") this.device = s.device;
+      if (typeof s.leveling === "boolean") this.leveling = s.leveling;
+      if (s.theme === "dark") this.theme = "dark";
     } catch (e) {}
   },
   save() {
-    const { name, vad, gain, volume, device } = this;
-    try { localStorage.setItem("dormick", JSON.stringify({ name, vad, gain, volume, device })); } catch (e) {}
+    const { name, vad, gain, volume, device, leveling, theme } = this;
+    try { localStorage.setItem("dormick", JSON.stringify({ name, vad, gain, volume, device, leveling, theme })); } catch (e) {}
   },
 };
 
@@ -660,6 +662,50 @@ function handle(m) {
   }
 }
 
+// ------------------------------------------------------------------ leveler --
+// Makes everyone in the channel about equally loud, whatever microphone they
+// have. The same steps and numbers as client/voice_leveler.cpp; see docs/audio.md.
+class VoiceLeveler {
+  constructor() { this.started = false; this.voiceDb = 0; this.gainDb = 0; }
+
+  // Changes one decoded frame (20 ms) in place.
+  process(pcm) {
+    const TARGET_DB = -20, MAX_BOOST_DB = 24, MAX_CUT_DB = 30, NOISE_DB = -55, PEAK_DB = -2, RAMP = 240;
+    let oldGain = this.gainDb;
+    let sum = 0, peak = 0;
+    for (let i = 0; i < pcm.length; i++) {
+      sum += pcm[i] * pcm[i];
+      peak = Math.max(peak, Math.abs(pcm[i]));
+    }
+    const level = 10 * Math.log10(sum / pcm.length + 1e-12);
+
+    // Quieter than NOISE_DB is background noise, not a voice: keep the gain.
+    if (level > NOISE_DB) {
+      if (!this.started) {
+        // First sound from this person: do not wait if they are too loud.
+        this.started = true;
+        this.voiceDb = level;
+        this.gainDb = oldGain = Math.min(0, Math.max(-MAX_CUT_DB, TARGET_DB - level));
+      }
+      // Louder: react at once. Quieter: about a second. Much quieter: probably a pause.
+      const diff = level - this.voiceDb;
+      this.voiceDb += diff * (diff > 0 ? 0.15 : diff > -15 ? 0.02 : 0.003);
+      const wanted = Math.min(MAX_BOOST_DB, Math.max(-MAX_CUT_DB, TARGET_DB - this.voiceDb));
+      this.gainDb += Math.min(0.5, Math.max(-4, wanted - this.gainDb));
+      // A quiet person who suddenly shouts: the old gain is far too big, lower it right away.
+      this.gainDb = Math.min(this.gainDb, PEAK_DB - 20 * Math.log10(peak));
+    }
+
+    const from = Math.pow(10, oldGain / 20), to = Math.pow(10, this.gainDb / 20);
+    for (let i = 0; i < pcm.length; i++) {
+      const v = pcm[i] * (i < RAMP ? from + (to - from) * (i / RAMP) : to);
+      const a = Math.abs(v);
+      // Above 0.8 the curve bends and never goes over 1, so nothing crackles.
+      pcm[i] = a <= 0.8 ? v : Math.sign(v) * (0.8 + 0.2 * Math.tanh((a - 0.8) / 0.2));
+    }
+  }
+}
+
 // -------------------------------------------------------------------- audio --
 // The AudioWorklet runs in the browser's audio thread. It hands microphone
 // samples to the page, and it plays a small buffer (60 ms) for every speaker,
@@ -742,6 +788,13 @@ class Resampler {
 const RATE = 48000;
 const FRAME = 960;           // 20 ms at 48 kHz
 const HANG_FRAMES = 20;      // keep sending 400 ms after the last loud frame
+
+// Loudness in decibels: 0 = maximum, -100 = silence.
+function levelDb(pcm) {
+  let sum = 0;
+  for (let i = 0; i < pcm.length; i++) sum += pcm[i] * pcm[i];
+  return Math.max(-100, 10 * Math.log10(sum / pcm.length + 1e-12));
+}
 
 const voice = {
   supported: typeof AudioEncoder !== "undefined" && typeof AudioDecoder !== "undefined" &&
@@ -880,7 +933,7 @@ const voice = {
   decoderFor(id) {
     let d = this.decoders.get(id);
     if (d) return d;
-    d = { ts: 0, rs: new Resampler(RATE, this.ctx.sampleRate) };
+    d = { ts: 0, rs: new Resampler(RATE, this.ctx.sampleRate), leveler: new VoiceLeveler(), outDb: -100 };
     d.dec = new AudioDecoder({
       output: (ad) => this.onDecoded(id, d, ad),
       error: () => { if (this.decoders.get(id) === d) this.decoders.delete(id); },
@@ -925,6 +978,8 @@ const voice = {
     ad.close();
     this.stats.decoded++;
     if (app.deafened || !this.node || this.decoders.get(id) !== d) return;
+    if (settings.leveling) d.leveler.process(pcm);
+    d.outDb = levelDb(pcm);
     pcm = d.rs.run(pcm);
     this.node.port.postMessage({ t: "pcm", id, pcm }, [pcm.buffer]);
   },

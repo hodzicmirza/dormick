@@ -79,6 +79,7 @@ if(DORMICK_BUILD_CLIENT OR DORMICK_BUILD_TESTS)
     client/connection.cpp
     client/client_state.cpp
     client/opus_codec.cpp
+    client/voice_leveler.cpp
     client/voice_mixer.cpp
   )
   target_include_directories(dormick_client_core PUBLIC client)
@@ -155,6 +156,12 @@ if(DORMICK_BUILD_TESTS)
   add_executable(test_jitter tests/test_jitter.cpp)
   target_link_libraries(test_jitter PRIVATE dormick_common)
   add_test(NAME jitter_buffer COMMAND test_jitter)
+
+  # The web app is tested with Node.js, if it is installed.
+  find_program(NODE_PROGRAM NAMES node nodejs)
+  if(NODE_PROGRAM)
+    add_test(NAME web_app COMMAND ${NODE_PROGRAM} "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_web.js")
+  endif()
 
   add_executable(test_audio tests/test_audio.cpp)
   target_link_libraries(test_audio PRIVATE dormick_client_core)

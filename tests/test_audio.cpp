@@ -1,12 +1,14 @@
 // Tests for the Opus codec, the audio mixer and turning a server address into a URL.
 // They need no sound card.
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
 #include "check.h"
 #include "client_state.h"
 #include "opus_codec.h"
+#include "voice_leveler.h"
 #include "voice_mixer.h"
 
 using namespace dormick;
@@ -23,6 +25,31 @@ std::vector<float> sine(int frameIndex, float freq = 440.0f, float amp = 0.5f) {
     pcm[i] = amp * static_cast<float>(std::sin(2 * kPi * freq * t));
   }
   return pcm;
+}
+
+// A tone that gets louder and quieter 4 times per second, with a short pause
+// every second: closer to real speech than a plain sine.
+std::vector<float> speech(int frameIndex, float freq, float amp) {
+  std::vector<float> pcm = sine(frameIndex, freq, amp);
+  for (int i = 0; i < 960; i++) {
+    double t = double(frameIndex * 960 + i) / 48000.0;
+    bool pause = std::fmod(t, 1.0) > 0.8;
+    pcm[i] *= pause ? 0.0f : static_cast<float>(0.6 + 0.4 * std::sin(2 * kPi * 4 * t));
+  }
+  return pcm;
+}
+
+float dbToAmp(float db) { return std::pow(10.0f, db / 20.0f); }
+
+// Runs "seconds" of speech through a leveler and returns the level of the last second.
+float leveledSpeech(VoiceLeveler& lev, float amp, int seconds) {
+  std::vector<float> last;
+  for (int f = 0; f < seconds * 50; f++) {
+    std::vector<float> pcm = speech(f, 220.0f, amp);
+    lev.process(pcm.data(), pcm.size());
+    if (f >= (seconds - 1) * 50) last.insert(last.end(), pcm.begin(), pcm.end());
+  }
+  return levelDb(last.data(), last.size());
 }
 
 }  // namespace
@@ -79,6 +106,7 @@ TEST(silence_level) {
 TEST(mixer_plays_one_speaker) {
   OpusEnc enc;
   VoiceMixer mixer(3);
+  mixer.setLeveling(false);  // we check that the sound comes out as it went in
   for (int f = 0; f < 10; f++) {
     std::string pkt;
     enc.encode(sine(f).data(), pkt);
@@ -105,6 +133,7 @@ TEST(mixer_plays_one_speaker) {
 TEST(mixer_sums_two_speakers_and_clips) {
   OpusEnc encA, encB;
   VoiceMixer mixer(1);
+  mixer.setLeveling(false);  // here we want the sum to be too loud
   for (int f = 0; f < 5; f++) {
     std::string a, b;
     encA.encode(sine(f, 300, 0.9f).data(), a);
@@ -169,6 +198,123 @@ TEST(mixer_volume) {
   std::vector<float> out(960);
   mixer.mix(out.data(), out.size());
   for (float v : out) CHECK(v == 0.0f);
+}
+
+TEST(leveler_brings_quiet_and_loud_voices_to_one_level) {
+  VoiceLeveler quiet, loud;
+  float q = leveledSpeech(quiet, 0.02f, 4);
+  float l = leveledSpeech(loud, 0.9f, 4);
+  std::cout << "  quiet (-34 dB) -> " << q << " dB, loud (-1 dB) -> " << l << " dB" << std::endl;
+  CHECK(std::fabs(q - l) < 1.5f);
+  CHECK(quiet.gainDb() > 6.0f);
+  CHECK(loud.gainDb() < -6.0f);
+}
+
+TEST(leveler_turns_a_loud_voice_down_quickly) {
+  // Somebody who shouts must not hurt: under 200 ms, not after seconds.
+  VoiceLeveler lev;
+  std::vector<float> pcm;
+  for (int f = 0; f < 10; f++) {
+    pcm = sine(f, 220.0f, 1.0f);
+    lev.process(pcm.data(), pcm.size());
+  }
+  CHECK(levelDb(pcm.data(), pcm.size()) < VoiceLeveler::kTargetDb + 3.0f);
+}
+
+TEST(leveler_follows_a_person_who_gets_quieter) {
+  VoiceLeveler lev;
+  float before = leveledSpeech(lev, 0.5f, 3);
+  float after = leveledSpeech(lev, 0.03f, 8);  // moved away from the microphone
+  CHECK(std::fabs(before - after) < 2.0f);
+}
+
+TEST(leveler_does_not_boost_background_noise) {
+  VoiceLeveler lev;
+  leveledSpeech(lev, 0.1f, 3);
+  float gain = lev.gainDb();
+  // 10 seconds of a quiet hiss between two sentences.
+  for (int f = 0; f < 500; f++) {
+    std::vector<float> pcm = sine(f, 1000.0f, 0.0005f);
+    lev.process(pcm.data(), pcm.size());
+  }
+  CHECK(std::fabs(lev.gainDb() - gain) < 0.5f);
+}
+
+TEST(leveler_gain_has_a_limit) {
+  VoiceLeveler lev;
+  leveledSpeech(lev, 0.004f, 6);  // very quiet: full correction would need over 30 dB
+  CHECK(lev.gainDb() <= VoiceLeveler::kMaxBoostDb + 0.01f);
+}
+
+// Quiet speech raises the gain, and then the person suddenly shouts.
+// Returns the first frame of the shout.
+static std::vector<float> suddenShout() {
+  VoiceLeveler lev;
+  leveledSpeech(lev, 0.02f, 3);
+  std::vector<float> pcm = sine(0, 220.0f, 1.0f);
+  lev.process(pcm.data(), pcm.size());
+  return pcm;
+}
+
+TEST(leveler_output_never_goes_over_full_scale) {
+  float maxAbs = 0;
+  for (float v : suddenShout()) maxAbs = std::max(maxAbs, std::fabs(v));
+  std::cout << "  highest peak: " << maxAbs << std::endl;
+  CHECK(maxAbs <= 1.0f);
+}
+
+TEST(leveler_sudden_shout_is_not_distorted) {
+  // Only the first 5 ms may be rounded off; after that the gain is already lower
+  // and the shout is a clean sine again (peaks below the bend at 0.8).
+  std::vector<float> pcm = suddenShout();
+  float maxAbs = 0;
+  for (std::size_t i = 240; i < pcm.size(); i++) maxAbs = std::max(maxAbs, std::fabs(pcm[i]));
+  CHECK(maxAbs < 0.8f);
+}
+
+namespace {
+
+// Five people with very different microphones speak one after another in the
+// same channel, through real Opus and the real mixer. Returns how loud each
+// one is in the output (the second half of their turn).
+std::vector<float> fivePeople(VoiceMixer& mixer) {
+  const float micDb[5] = {-38.0f, -30.0f, -22.0f, -12.0f, -3.0f};
+  std::vector<float> levels;
+  for (int person = 0; person < 5; person++) {
+    OpusEnc enc;
+    std::vector<float> tail;
+    std::vector<float> out(960);
+    for (int f = 0; f < 200; f++) {  // 4 seconds each
+      std::string pkt;
+      enc.encode(speech(f, 180.0f + 30.0f * person, dbToAmp(micDb[person])).data(), pkt);
+      mixer.push(static_cast<uint16_t>(person + 1), static_cast<uint16_t>(f), pkt);
+      mixer.mix(out.data(), out.size());
+      if (f >= 100) tail.insert(tail.end(), out.begin(), out.end());
+    }
+    levels.push_back(levelDb(tail.data(), tail.size()));
+    // Play what is left in the jitter buffer, so the turns do not overlap.
+    for (int f = 0; f < 5; f++) mixer.mix(out.data(), out.size());
+  }
+  return levels;
+}
+
+float spread(const std::vector<float>& v) {
+  return *std::max_element(v.begin(), v.end()) - *std::min_element(v.begin(), v.end());
+}
+
+}  // namespace
+
+TEST(five_people_sound_equally_loud) {
+  VoiceMixer mixer(3);
+  std::vector<float> levels = fivePeople(mixer);
+  for (float l : levels) std::cout << "  " << l << " dB" << std::endl;
+  CHECK(spread(levels) < 2.0f);
+}
+
+TEST(leveling_can_be_turned_off) {
+  VoiceMixer mixer(3);
+  mixer.setLeveling(false);
+  CHECK(spread(fivePeople(mixer)) > 30.0f);  // as different as their microphones are
 }
 
 TEST(server_address) {
